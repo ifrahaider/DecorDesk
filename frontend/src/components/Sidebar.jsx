@@ -1,0 +1,112 @@
+
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  FolderKanban,
+  Users,
+  Palette,
+  Armchair,
+  ClipboardList,
+  ClipboardCheck,
+  Wallet,
+  ChartNoAxesCombined,
+  Settings,
+  HelpCircle,
+  LogOut,
+  ChevronLeft,
+  Sparkles,
+} from "lucide-react";
+
+const mainMenu = [
+  { name: "Dashboard", href: "/", icon: LayoutDashboard },
+  { name: "Projects", href: "/projects", icon: FolderKanban },
+  { name: "Clients", href: "/clients", icon: Users },
+  { name: "Design Studio", href: "/design-studio", icon: Palette },
+  { name: "Materials", href: "/materials", icon: Armchair },
+  { name: "Tasks", href: "/tasks", icon: ClipboardList },
+  { name: "Approvals", href: "/approvals", icon: ClipboardCheck },
+];
+
+const businessMenu = [
+  { name: "Budget & Expenses", href: "/budget", icon: Wallet },
+  { name: "Reports & Analytics", href: "/reports", icon: ChartNoAxesCombined },
+];
+
+export default function Sidebar() {
+  const pathname = usePathname();
+
+  const renderMenu = (items) =>
+    items.map((item) => {
+      const Icon = item.icon;
+      const active =
+        item.href === "/"
+          ? pathname === "/"
+          : pathname === item.href || pathname.startsWith(item.href + "/");
+
+      return (
+        <Link
+          key={item.name}
+          href={item.href}
+          className={`sidebar-link ${active ? "active" : ""}`}
+        >
+          <Icon size={19} strokeWidth={1.8} />
+          <span>{item.name}</span>
+        </Link>
+      );
+    });
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <div className="brand-icon">
+          <Sparkles size={22} />
+        </div>
+        <div>
+          <h2>DecorDesk</h2>
+          <span>DESIGN MANAGEMENT</span>
+        </div>
+      </div>
+
+      <div className="workspace-card">
+        <div className="workspace-avatar">D</div>
+        <div className="workspace-info">
+          <strong>Design Studio</strong>
+          <span>Workspace</span>
+        </div>
+        <ChevronLeft size={17} className="workspace-arrow" />
+      </div>
+
+      <nav className="sidebar-navigation">
+        <span className="nav-label">WORKSPACE</span>
+        {renderMenu(mainMenu)}
+
+        <span className="nav-label business-label">BUSINESS</span>
+        {renderMenu(businessMenu)}
+      </nav>
+
+      <div className="sidebar-footer">
+        <Link href="/settings" className="sidebar-link">
+          <Settings size={19} />
+          <span>Settings</span>
+        </Link>
+
+        <Link href="/help" className="sidebar-link">
+          <HelpCircle size={19} />
+          <span>Help & Support</span>
+        </Link>
+
+        <div className="sidebar-user">
+          <div className="user-avatar">A</div>
+          <div className="user-details">
+            <strong>Studio Admin</strong>
+            <span>Administrator</span>
+          </div>
+          <LogOut size={17} />
+        </div>
+      </div>
+    </aside>
+  );
+}
