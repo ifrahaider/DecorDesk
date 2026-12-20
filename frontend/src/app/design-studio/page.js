@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 
 const PROJECTS_API = "http://localhost:5000/api/projects";
-const CONCEPTS_STORAGE_KEY = "decorDeskDesignConcepts";
+const CONCEPTS_API = "http://localhost:5000/api/design-concepts";
 
 const designStyles = [
   "Modern",
@@ -51,70 +52,50 @@ export default function DesignStudio() {
     image: "",
   });
 
-     
-// Load projects from MongoDB and concepts from localStorage
-useEffect(() => {
-  async function loadData() {
-    try {
-      const response = await fetch(PROJECTS_API, {
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        throw new Error("Could not retrieve projects.");
-      }
-
-      const projectsData = await response.json();
-
-      const savedConcepts = localStorage.getItem(
-        CONCEPTS_STORAGE_KEY
-      );
-
-      const parsedConcepts = savedConcepts
-        ? JSON.parse(savedConcepts)
-        : [];
-
-      setProjects(
-        Array.isArray(projectsData) ? projectsData : []
-      );
-
-      setConcepts(
-        Array.isArray(parsedConcepts) ? parsedConcepts : []
-      );
-    } catch (error) {
-      console.error("Error loading Design Studio data:", error);
-      alert("Could not load projects. Please check your backend.");
-    } finally {
-      setIsLoaded(true);
-    }
-  }
-
-  loadData();
-
-  window.addEventListener("focus", loadData);
-
-  return () => {
-    window.removeEventListener("focus", loadData);
-  };
-}, []);
-
-  // Save concepts
+  // Load projects and design concepts from MongoDB
   useEffect(() => {
-    if (!isLoaded) return;
+    async function loadData() {
+      try {
+        const [projectsResponse, conceptsResponse] =
+          await Promise.all([
+            fetch(PROJECTS_API, { cache: "no-store" }),
+            fetch(CONCEPTS_API, { cache: "no-store" }),
+          ]);
 
-    try {
-      localStorage.setItem(
-        CONCEPTS_STORAGE_KEY,
-        JSON.stringify(concepts)
-      );
-    } catch (error) {
-      console.error("Error saving concepts:", error);
+        if (!projectsResponse.ok || !conceptsResponse.ok) {
+          throw new Error("Could not load Design Studio data.");
+        }
 
-      alert(
-        "Unable to save. The image may be too large for browser storage. Try a smaller image."
-      );
+        const [projectsData, conceptsData] = await Promise.all([
+          projectsResponse.json(),
+          conceptsResponse.json(),
+        ]);
+
+        setProjects(
+          Array.isArray(projectsData) ? projectsData : []
+        );
+
+        setConcepts(
+          Array.isArray(conceptsData) ? conceptsData : []
+        );
+      } catch (error) {
+        console.error("Design Studio loading error:", error);
+        alert(
+          "Could not load Design Studio data. Check your backend."
+        );
+      } finally {
+        setIsLoaded(true);
+      }
     }
-  }, [concepts, isLoaded]);
+
+    loadData();
+
+    window.addEventListener("focus", loadData);
+
+    return () => {
+      window.removeEventListener("focus", loadData);
+    };
+  }, []);
 
   // Keep selected project updated
   useEffect(() => {
@@ -283,41 +264,75 @@ useEffect(() => {
     }));
   }
 
-  // Save or update concept
-  function handleSaveConcept(e) {
+  // Save or update concept in MongoDB
+  async function handleSaveConcept(e) {
     e.preventDefault();
 
     if (!selectedProject) return;
 
     const conceptData = {
-      id: editingConceptId || crypto.randomUUID(),
       projectId: selectedProject.id,
       title: formData.title.trim(),
       style: formData.style,
       description: formData.description.trim(),
       image: formData.image,
-      updatedAt: new Date().toISOString(),
     };
 
-    if (editingConceptId) {
-      setConcepts((previousConcepts) =>
-        previousConcepts.map((concept) =>
-          concept.id === editingConceptId
-            ? {
-                ...concept,
-                ...conceptData,
-              }
-            : concept
-        )
-      );
-    } else {
-      setConcepts((previousConcepts) => [
-        conceptData,
-        ...previousConcepts,
-      ]);
-    }
+    try {
+      const isEditing = Boolean(editingConceptId);
 
-    resetConceptForm();
+      const response = await fetch(
+        isEditing
+          ? `${CONCEPTS_API}/${editingConceptId}`
+          : CONCEPTS_API,
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(conceptData),
+        }
+      );
+
+      if (!response.ok) {
+        let errorMessage = "Could not save design concept.";
+
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.message || errorMessage;
+        } catch {
+          // Keep the default error message.
+        }
+
+        throw new Error(errorMessage);
+      }
+
+      // Refresh concepts from MongoDB
+      const conceptsResponse = await fetch(CONCEPTS_API, {
+        cache: "no-store",
+      });
+
+      if (!conceptsResponse.ok) {
+        throw new Error("Could not refresh design concepts.");
+      }
+
+      const updatedConcepts = await conceptsResponse.json();
+
+      setConcepts(
+        Array.isArray(updatedConcepts) ? updatedConcepts : []
+      );
+
+      resetConceptForm();
+
+      alert(
+        isEditing
+          ? "Design concept updated successfully!"
+          : "Design concept saved successfully!"
+      );
+    } catch (error) {
+      console.error("Error saving design concept:", error);
+      alert("Could not save design concept. " + error.message);
+    }
   }
 
   // Edit concept
@@ -334,22 +349,49 @@ useEffect(() => {
     setShowConceptForm(true);
   }
 
-  // Delete concept
-  function handleDeleteConcept(conceptId) {
+  // Delete concept from MongoDB
+  async function handleDeleteConcept(conceptId) {
     const confirmed = window.confirm(
       "Are you sure you want to delete this design concept?"
     );
 
     if (!confirmed) return;
 
-    setConcepts((previousConcepts) =>
-      previousConcepts.filter(
-        (concept) => concept.id !== conceptId
-      )
-    );
+    try {
+      const response = await fetch(
+        `${CONCEPTS_API}/${conceptId}`,
+        {
+          method: "DELETE",
+        }
+      );
 
-    if (previewConcept?.id === conceptId) {
-      setPreviewConcept(null);
+      if (!response.ok) {
+        throw new Error("Could not delete design concept.");
+      }
+
+      // Refresh concepts from MongoDB
+      const conceptsResponse = await fetch(CONCEPTS_API, {
+        cache: "no-store",
+      });
+
+      if (!conceptsResponse.ok) {
+        throw new Error("Could not refresh design concepts.");
+      }
+
+      const updatedConcepts = await conceptsResponse.json();
+
+      setConcepts(
+        Array.isArray(updatedConcepts) ? updatedConcepts : []
+      );
+
+      if (previewConcept?.id === conceptId) {
+        setPreviewConcept(null);
+      }
+
+      alert("Design concept deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting concept:", error);
+      alert(error.message);
     }
   }
 
@@ -414,321 +456,77 @@ useEffect(() => {
 
       </section>
 
-      {/* Selected Project Workspace */}
-      {selectedProject ? (
-
+      {/* Loading State */}
+      {!isLoaded ? (
         <section className="projects-table-section">
-
-          <div className="projects-table-heading">
-
-            <div>
-              <h3>{selectedProject.name}</h3>
-              <p>
-                Design Workspace
-                {selectedProject.client
-                  ? ` · ${selectedProject.client}`
-                  : ""}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="new-project-btn"
-              onClick={() => {
-                resetConceptForm();
-                setSelectedProject(null);
-              }}
-            >
-              <ArrowLeft size={17} />
-              Back to Projects
-            </button>
-
+          <div className="no-projects">
+            Loading Design Studio...
           </div>
+        </section>
+      ) : (
 
-          {/* Workspace Overview */}
-          <div className="workspace-overview">
-            <div>
-              <span>PROJECT TYPE</span>
-              <strong>
-                {selectedProject.type || "Interior Design"}
-              </strong>
-            </div>
+        <>
+          {/* Selected Project Workspace */}
+          {selectedProject ? (
 
-            <div>
-              <span>PROJECT STATUS</span>
-              <strong>
-                {selectedProject.status || "Not specified"}
-              </strong>
-            </div>
+            <section className="projects-table-section">
 
-            <div>
-              <span>TOTAL CONCEPTS</span>
-              <strong>{projectConcepts.length}</strong>
-            </div>
-          </div>
+              <div className="projects-table-heading">
 
-          {/* Concepts Heading */}
-          <div className="concepts-heading">
-            <div>
-              <h3>Design Concepts</h3>
-              <p>
-                Create and manage different design ideas for this project.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="new-project-btn"
-              onClick={openConceptForm}
-            >
-              <Plus size={17} />
-              Add Concept
-            </button>
-          </div>
-
-          {/* Add / Edit Concept Form */}
-          {showConceptForm && (
-            <div className="concept-form-card">
-
-              <div className="concept-form-heading">
                 <div>
-                  <h3>
-                    {editingConceptId
-                      ? "Edit Design Concept"
-                      : "Create Design Concept"}
-                  </h3>
+                  <h3>{selectedProject.name}</h3>
                   <p>
-                    Add the details and reference image for your concept.
+                    Design Workspace
+                    {selectedProject.client
+                      ? ` · ${selectedProject.client}`
+                      : ""}
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  className="concept-close-btn"
-                  onClick={resetConceptForm}
-                  aria-label="Close form"
+                  className="new-project-btn"
+                  onClick={() => {
+                    resetConceptForm();
+                    setSelectedProject(null);
+                  }}
                 >
-                  <X size={19} />
+                  <ArrowLeft size={17} />
+                  Back to Projects
                 </button>
+
               </div>
 
-              <form onSubmit={handleSaveConcept}>
-
-                <div className="concept-form-grid">
-
-                  <div className="concept-form-field">
-                    <label>Concept Title</label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={70}
-                      placeholder="e.g. Minimalist Kitchen"
-                      value={formData.title}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          title: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="concept-form-field">
-                    <label>Design Style</label>
-                    <select
-                      value={formData.style}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          style: e.target.value,
-                        })
-                      }
-                    >
-                      {designStyles.map((style) => (
-                        <option key={style} value={style}>
-                          {style}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
+              {/* Workspace Overview */}
+              <div className="workspace-overview">
+                <div>
+                  <span>PROJECT TYPE</span>
+                  <strong>
+                    {selectedProject.type || "Interior Design"}
+                  </strong>
                 </div>
 
-                {/* Image Upload */}
-                <div className="concept-form-field">
-                  <label>Design Reference Image</label>
-
-                  <label className="concept-image-upload">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                    />
-
-                    <Upload size={20} />
-
-                    <span>
-                      {formData.image
-                        ? "Choose another image"
-                        : "Click to upload an image"}
-                    </span>
-
-                    <small>PNG, JPG, WEBP · Maximum 10 MB</small>
-                  </label>
-
-                  {formData.image && (
-                    <div className="concept-image-preview">
-                      <img
-                        src={formData.image}
-                        alt="Design concept preview"
-                      />
-
-                      <button
-                        type="button"
-                        className="remove-concept-image"
-                        onClick={removeImage}
-                      >
-                        <X size={15} />
-                        Remove Image
-                      </button>
-                    </div>
-                  )}
+                <div>
+                  <span>PROJECT STATUS</span>
+                  <strong>
+                    {selectedProject.status || "Not specified"}
+                  </strong>
                 </div>
 
-                <div className="concept-form-field">
-                  <label>Description</label>
-                  <textarea
-                    required
-                    rows={4}
-                    maxLength={1000}
-                    placeholder="Describe the design idea, furniture, materials, lighting and overall look..."
-                    value={formData.description}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        description: e.target.value,
-                      })
-                    }
-                  />
+                <div>
+                  <span>TOTAL CONCEPTS</span>
+                  <strong>{projectConcepts.length}</strong>
                 </div>
+              </div>
 
-                <div className="concept-form-actions">
-
-                  <button
-                    type="button"
-                    className="cancel-project-btn"
-                    onClick={resetConceptForm}
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="save-project-btn"
-                  >
-                    <Save size={16} />
-                    {editingConceptId
-                      ? "Update Concept"
-                      : "Save Concept"}
-                  </button>
-
+              {/* Concepts Heading */}
+              <div className="concepts-heading">
+                <div>
+                  <h3>Design Concepts</h3>
+                  <p>
+                    Create and manage different design ideas for this project.
+                  </p>
                 </div>
-
-              </form>
-
-            </div>
-          )}
-
-          {/* Concept Cards */}
-          <div className="concepts-grid">
-
-            {projectConcepts.map((concept) => (
-
-              <article className="concept-card" key={concept.id}>
-
-                {concept.image ? (
-                  <div className="concept-card-image">
-                    <button
-                      type="button"
-                      className="image-preview-trigger"
-                      onClick={() => setPreviewConcept(concept)}
-                      title="View full image"
-                    >
-                      <img
-                        src={concept.image}
-                        alt={concept.title}
-                      />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="concept-card-image-placeholder">
-                    <ImagePlus size={35} />
-                    <span>No design image</span>
-                  </div>
-                )}
-
-                <div className="concept-card-content">
-
-                  <div className="concept-card-top">
-                    <div className="concept-card-icon">
-                      <Palette size={23} />
-                    </div>
-
-                    <span className="concept-style-tag">
-                      {concept.style}
-                    </span>
-                  </div>
-
-                  <h3>{concept.title}</h3>
-
-                  <p>{concept.description}</p>
-
-                  <div className="concept-card-footer">
-
-                    <span>Design Concept</span>
-
-                    <div className="concept-card-actions">
-
-                      <button
-                        type="button"
-                        title="Edit concept"
-                        onClick={() => handleEditConcept(concept)}
-                      >
-                        <Pencil size={16} />
-                      </button>
-
-                      <button
-                        type="button"
-                        title="Delete concept"
-                        onClick={() =>
-                          handleDeleteConcept(concept.id)
-                        }
-                      >
-                        <Trash2 size={16} />
-                      </button>
-
-                    </div>
-
-                  </div>
-
-                </div>
-
-              </article>
-
-            ))}
-
-            {projectConcepts.length === 0 && (
-              <div className="concepts-empty-state">
-                <div className="design-preview-icon">
-                  <Palette size={36} strokeWidth={1.4} />
-                </div>
-
-                <h3>No Design Concepts Yet</h3>
-
-                <p>
-                  Start creating design ideas for this project.
-                  Your concepts will be saved in this workspace.
-                </p>
 
                 <button
                   type="button"
@@ -736,138 +534,394 @@ useEffect(() => {
                   onClick={openConceptForm}
                 >
                   <Plus size={17} />
-                  Create First Concept
+                  Add Concept
                 </button>
               </div>
-            )}
 
-          </div>
+              {/* Add / Edit Concept Form */}
+              {showConceptForm && (
+                <div className="concept-form-card">
 
-        </section>
+                  <div className="concept-form-heading">
+                    <div>
+                      <h3>
+                        {editingConceptId
+                          ? "Edit Design Concept"
+                          : "Create Design Concept"}
+                      </h3>
+                      <p>
+                        Add the details and reference image for your concept.
+                      </p>
+                    </div>
 
-      ) : (
+                    <button
+                      type="button"
+                      className="concept-close-btn"
+                      onClick={resetConceptForm}
+                      aria-label="Close form"
+                    >
+                      <X size={19} />
+                    </button>
+                  </div>
 
-        /* Projects List */
-        <section className="projects-table-section">
+                  <form onSubmit={handleSaveConcept}>
 
-          <div className="projects-table-heading">
+                    <div className="concept-form-grid">
 
-            <div>
-              <h3>Project Design Studio</h3>
-              <p>
-                Select a project to manage its interior designs.
-              </p>
-            </div>
+                      <div className="concept-form-field">
+                        <label>Concept Title</label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={70}
+                          placeholder="e.g. Minimalist Kitchen"
+                          value={formData.title}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              title: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
 
-            <span className="project-count">
-              {filteredProjects.length} Projects
-            </span>
+                      <div className="concept-form-field">
+                        <label>Design Style</label>
+                        <select
+                          value={formData.style}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              style: e.target.value,
+                            })
+                          }
+                        >
+                          {designStyles.map((style) => (
+                            <option key={style} value={style}>
+                              {style}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-          </div>
+                    </div>
 
-          {/* Search */}
-          <div className="project-toolbar">
+                    {/* Image Upload */}
+                    <div className="concept-form-field">
+                      <label>Design Reference Image</label>
 
-            <div className="project-search">
-              <Search size={17} />
+                      <label className="concept-image-upload">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                        />
 
-              <input
-                type="text"
-                placeholder="Search projects or clients..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+                        <Upload size={20} />
 
-          </div>
+                        <span>
+                          {formData.image
+                            ? "Choose another image"
+                            : "Click to upload an image"}
+                        </span>
 
-          {/* Project Cards */}
-          <div className="design-gallery">
+                        <small>PNG, JPG, WEBP · Maximum 10 MB</small>
+                      </label>
 
-            {filteredProjects.map((project) => {
+                      {formData.image && (
+                        <div className="concept-image-preview">
+                          <img
+                            src={formData.image}
+                            alt="Design concept preview"
+                          />
 
-              const thumbnailConcept =
-                getProjectThumbnailConcept(project.id);
+                          <button
+                            type="button"
+                            className="remove-concept-image"
+                            onClick={removeImage}
+                          >
+                            <X size={15} />
+                            Remove Image
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
-              return (
-                <div className="design-card" key={project.id}>
+                    <div className="concept-form-field">
+                      <label>Description</label>
+                      <textarea
+                        required
+                        rows={4}
+                        maxLength={1000}
+                        placeholder="Describe the design idea, furniture, materials, lighting and overall look..."
+                        value={formData.description}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            description: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
 
-                  <div className="design-preview">
+                    <div className="concept-form-actions">
 
-                    {thumbnailConcept ? (
                       <button
                         type="button"
-                        className="image-preview-trigger project-thumbnail-trigger"
-                        onClick={() =>
-                          setPreviewConcept(thumbnailConcept)
-                        }
-                        title="View design preview"
+                        className="cancel-project-btn"
+                        onClick={resetConceptForm}
                       >
-                        <img
-                          src={thumbnailConcept.image}
-                          alt={`${project.name} design`}
-                          className="design-project-thumbnail"
-                        />
+                        Cancel
                       </button>
+
+                      <button
+                        type="submit"
+                        className="save-project-btn"
+                      >
+                        <Save size={16} />
+                        {editingConceptId
+                          ? "Update Concept"
+                          : "Save Concept"}
+                      </button>
+
+                    </div>
+
+                  </form>
+
+                </div>
+              )}
+
+              {/* Concept Cards */}
+              <div className="concepts-grid">
+
+                {projectConcepts.map((concept) => (
+
+                  <article className="concept-card" key={concept.id}>
+
+                    {concept.image ? (
+                      <div className="concept-card-image">
+                        <button
+                          type="button"
+                          className="image-preview-trigger"
+                          onClick={() => setPreviewConcept(concept)}
+                          title="View full image"
+                        >
+                          <img
+                            src={concept.image}
+                            alt={concept.title}
+                          />
+                        </button>
+                      </div>
                     ) : (
-                      <div className="design-preview-icon">
-                        <Sofa size={42} strokeWidth={1.3} />
+                      <div className="concept-card-image-placeholder">
+                        <ImagePlus size={35} />
+                        <span>No design image</span>
                       </div>
                     )}
 
-                    <span className="design-category">
-                      {project.type || "Interior Design"}
-                    </span>
+                    <div className="concept-card-content">
 
-                  </div>
+                      <div className="concept-card-top">
+                        <div className="concept-card-icon">
+                          <Palette size={23} />
+                        </div>
 
-                  <div className="design-card-content">
-
-                    <div className="design-card-title">
-                      <div>
-                        <h3>{project.name}</h3>
-                        <p>
-                          {project.client || "No client assigned"}
-                        </p>
+                        <span className="concept-style-tag">
+                          {concept.style}
+                        </span>
                       </div>
+
+                      <h3>{concept.title}</h3>
+
+                      <p>{concept.description}</p>
+
+                      <div className="concept-card-footer">
+
+                        <span>Design Concept</span>
+
+                        <div className="concept-card-actions">
+
+                          <button
+                            type="button"
+                            title="Edit concept"
+                            onClick={() => handleEditConcept(concept)}
+                          >
+                            <Pencil size={16} />
+                          </button>
+
+                          <button
+                            type="button"
+                            title="Delete concept"
+                            onClick={() =>
+                              handleDeleteConcept(concept.id)
+                            }
+                          >
+                            <Trash2 size={16} />
+                          </button>
+
+                        </div>
+
+                      </div>
+
                     </div>
 
-                    <p className="design-description">
-                      Project status: {project.status || "Not specified"}
+                  </article>
+
+                ))}
+
+                {projectConcepts.length === 0 && (
+                  <div className="concepts-empty-state">
+                    <div className="design-preview-icon">
+                      <Palette size={36} strokeWidth={1.4} />
+                    </div>
+
+                    <h3>No Design Concepts Yet</h3>
+
+                    <p>
+                      Start creating design ideas for this project.
+                      Your concepts will be saved in this workspace.
                     </p>
 
-                    <div className="design-card-actions">
-
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProject(project)}
-                      >
-                        <Palette size={15} />
-                        Open Workspace
-                      </button>
-
-                    </div>
-
+                    <button
+                      type="button"
+                      className="new-project-btn"
+                      onClick={openConceptForm}
+                    >
+                      <Plus size={17} />
+                      Create First Concept
+                    </button>
                   </div>
+                )}
 
-                </div>
-              );
-            })}
-
-            {filteredProjects.length === 0 && (
-
-              <div className="no-projects">
-                {projects.length === 0
-                  ? "No projects available. Add a project first."
-                  : "No matching projects found. Try another search."}
               </div>
 
-            )}
+            </section>
 
-          </div>
+          ) : (
 
-        </section>
+            /* Projects List */
+            <section className="projects-table-section">
 
+              <div className="projects-table-heading">
+
+                <div>
+                  <h3>Project Design Studio</h3>
+                  <p>
+                    Select a project to manage its interior designs.
+                  </p>
+                </div>
+
+                <span className="project-count">
+                  {filteredProjects.length} Projects
+                </span>
+
+              </div>
+
+              {/* Search */}
+              <div className="project-toolbar">
+
+                <div className="project-search">
+                  <Search size={17} />
+
+                  <input
+                    type="text"
+                    placeholder="Search projects or clients..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+
+              </div>
+
+              {/* Project Cards */}
+              <div className="design-gallery">
+
+                {filteredProjects.map((project) => {
+
+                  const thumbnailConcept =
+                    getProjectThumbnailConcept(project.id);
+
+                  return (
+                    <div className="design-card" key={project.id}>
+
+                      <div className="design-preview">
+
+                        {thumbnailConcept ? (
+                          <button
+                            type="button"
+                            className="image-preview-trigger project-thumbnail-trigger"
+                            onClick={() =>
+                              setPreviewConcept(thumbnailConcept)
+                            }
+                            title="View design preview"
+                          >
+                            <img
+                              src={thumbnailConcept.image}
+                              alt={`${project.name} design`}
+                              className="design-project-thumbnail"
+                            />
+                          </button>
+                        ) : (
+                          <div className="design-preview-icon">
+                            <Sofa size={42} strokeWidth={1.3} />
+                          </div>
+                        )}
+
+                        <span className="design-category">
+                          {project.type || "Interior Design"}
+                        </span>
+
+                      </div>
+
+                      <div className="design-card-content">
+
+                        <div className="design-card-title">
+                          <div>
+                            <h3>{project.name}</h3>
+                            <p>
+                              {project.client || "No client assigned"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="design-description">
+                          Project status: {project.status || "Not specified"}
+                        </p>
+
+                        <div className="design-card-actions">
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProject(project)}
+                          >
+                            <Palette size={15} />
+                            Open Workspace
+                          </button>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+                  );
+                })}
+
+                {filteredProjects.length === 0 && (
+
+                  <div className="no-projects">
+                    {projects.length === 0
+                      ? "No projects available. Add a project first."
+                      : "No matching projects found. Try another search."}
+                  </div>
+
+                )}
+
+              </div>
+
+            </section>
+
+          )}
+        </>
       )}
 
       {/* Full Image Preview Modal - Side by Side */}
