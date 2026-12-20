@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -12,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+const API_URL = "http://localhost:5000/api/clients";
 const CLIENTS_STORAGE_KEY = "decorDeskClients";
 const PROJECTS_STORAGE_KEY = "decorDeskProjects";
 
@@ -30,25 +32,86 @@ export default function Clients() {
     phone: "",
   });
 
-  // Load clients and projects from localStorage
+  // Load clients from MongoDB and migrate existing LocalStorage records
   useEffect(() => {
-    function loadData() {
+    async function loadData() {
+      let savedClients = [];
+
       try {
-        const savedClients = localStorage.getItem(CLIENTS_STORAGE_KEY);
-        const savedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
+        const storedClients = localStorage.getItem(CLIENTS_STORAGE_KEY);
+        const storedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
 
-        const parsedClients = savedClients
-          ? JSON.parse(savedClients)
+        savedClients = storedClients
+          ? JSON.parse(storedClients)
           : [];
 
-        const parsedProjects = savedProjects
-          ? JSON.parse(savedProjects)
+        const parsedProjects = storedProjects
+          ? JSON.parse(storedProjects)
           : [];
 
-        setClients(Array.isArray(parsedClients) ? parsedClients : []);
         setProjects(Array.isArray(parsedProjects) ? parsedProjects : []);
+
+        if (!Array.isArray(savedClients)) {
+          savedClients = [];
+        }
+
+        // Get existing clients from MongoDB
+        let response = await fetch(API_URL);
+
+        if (!response.ok) {
+          throw new Error("Could not retrieve clients from the backend.");
+        }
+
+        let databaseClients = await response.json();
+
+        // Migrate LocalStorage clients that are not already in MongoDB
+        for (const oldClient of savedClients) {
+          const alreadyExists = databaseClients.some(
+            (client) =>
+              client.email.toLowerCase() ===
+              (oldClient.email || "").trim().toLowerCase()
+          );
+
+          if (!alreadyExists) {
+            const addResponse = await fetch(API_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                name: oldClient.name,
+                email: oldClient.email,
+                phone: oldClient.phone,
+              }),
+            });
+
+            if (!addResponse.ok) {
+              throw new Error(
+                `Could not migrate client: ${oldClient.name}`
+              );
+            }
+          }
+        }
+
+        // Retrieve the latest database records
+        response = await fetch(API_URL);
+
+        if (!response.ok) {
+          throw new Error("Could not refresh the clients list.");
+        }
+
+        databaseClients = await response.json();
+
+        setClients(databaseClients);
       } catch (error) {
-        console.error("Error loading clients and projects:", error);
+        console.error("Client loading error:", error);
+
+        // Keep existing records visible if backend is unavailable
+        setClients(savedClients);
+
+        alert(
+          "Could not connect to the backend. Please check that your backend server is running."
+        );
       }
 
       setIsLoaded(true);
@@ -56,27 +119,44 @@ export default function Clients() {
 
     loadData();
 
-    window.addEventListener("focus", loadData);
-    window.addEventListener("storage", loadData);
+    async function handleFocus() {
+      try {
+        const response = await fetch(API_URL);
+
+        if (response.ok) {
+          const databaseClients = await response.json();
+          setClients(databaseClients);
+        }
+      } catch (error) {
+        console.error("Could not refresh clients:", error);
+      }
+
+      const savedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
+
+      try {
+        setProjects(
+          savedProjects ? JSON.parse(savedProjects) : []
+        );
+      } catch (error) {
+        console.error("Error loading projects:", error);
+      }
+    }
+
+    window.addEventListener("focus", handleFocus);
 
     return () => {
-      window.removeEventListener("focus", loadData);
-      window.removeEventListener("storage", loadData);
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 
-  // Save clients whenever they change
+  // Keep a local backup of database records
   useEffect(() => {
     if (!isLoaded) return;
 
-    try {
-      localStorage.setItem(
-        CLIENTS_STORAGE_KEY,
-        JSON.stringify(clients)
-      );
-    } catch (error) {
-      console.error("Error saving clients:", error);
-    }
+    localStorage.setItem(
+      CLIENTS_STORAGE_KEY,
+      JSON.stringify(clients)
+    );
   }, [clients, isLoaded]);
 
   // Match project client names with registered client names
@@ -130,11 +210,10 @@ export default function Clients() {
     setShowForm(true);
   }
 
-  // Add or update client
-  function handleSaveClient(e) {
+  // Add or update client using MongoDB API
+  async function handleSaveClient(e) {
     e.preventDefault();
 
-    // Validate Pakistani mobile number
     if (!/^03[0-9]{9}$/.test(formData.phone)) {
       alert(
         "Please enter a valid 11-digit Pakistani mobile number starting with 03."
@@ -142,24 +221,49 @@ export default function Clients() {
       return;
     }
 
-    const newClient = {
-      id: editingClientId ?? crypto.randomUUID(),
+    const clientData = {
       name: formData.name.trim(),
       email: formData.email.trim(),
       phone: formData.phone.trim(),
     };
 
-    if (editingClientId !== null) {
-      setClients((prev) =>
-        prev.map((client) =>
-          client.id === editingClientId ? newClient : client
-        )
-      );
-    } else {
-      setClients((prev) => [newClient, ...prev]);
-    }
+    try {
+      const isEditing = editingClientId !== null;
 
-    closeClientForm();
+      const response = await fetch(
+        isEditing
+          ? `${API_URL}/${editingClientId}`
+          : API_URL,
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(clientData),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Could not save client.");
+      }
+
+      if (isEditing) {
+        setClients((prev) =>
+          prev.map((client) =>
+            client.id === editingClientId ? result : client
+          )
+        );
+      } else {
+        setClients((prev) => [result, ...prev]);
+      }
+
+      closeClientForm();
+    } catch (error) {
+      console.error("Save client error:", error);
+      alert(error.message || "Could not save client.");
+    }
   }
 
   // Edit client
@@ -175,8 +279,8 @@ export default function Clients() {
     setShowForm(true);
   }
 
-  // Delete client
-  function handleDeleteClient(id) {
+  // Delete client from MongoDB
+  async function handleDeleteClient(id) {
     const client = clients.find((item) => item.id === id);
 
     if (!client) return;
@@ -190,10 +294,25 @@ export default function Clients() {
 
     const confirmed = window.confirm(message);
 
-    if (confirmed) {
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Could not delete client.");
+      }
+
       setClients((prev) =>
         prev.filter((item) => item.id !== id)
       );
+    } catch (error) {
+      console.error("Delete client error:", error);
+      alert(error.message || "Could not delete client.");
     }
   }
 
