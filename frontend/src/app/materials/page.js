@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   Package,
   Boxes,
@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 
-const MATERIALS_STORAGE_KEY = "decorDeskMaterials";
+const MATERIALS_API = "http://localhost:5000/api/materials";
 
 const initialForm = {
   name: "",
@@ -50,6 +50,7 @@ const units = [
 export default function Materials() {
   const [materials, setMaterials] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -58,49 +59,39 @@ export default function Materials() {
   const [editingMaterial, setEditingMaterial] = useState(null);
   const [formData, setFormData] = useState(initialForm);
 
-  // LOAD MATERIALS
-  useEffect(() => {
-    const loadMaterials = () => {
-      try {
-        const savedMaterials = localStorage.getItem(
-          MATERIALS_STORAGE_KEY
-        );
+  // LOAD MATERIALS FROM MONGODB
+  const loadMaterials = useCallback(async () => {
+    try {
+      const response = await fetch(MATERIALS_API, {
+        cache: "no-store",
+      });
 
-        const parsedMaterials = savedMaterials
-          ? JSON.parse(savedMaterials)
-          : [];
-
-        setMaterials(
-          Array.isArray(parsedMaterials) ? parsedMaterials : []
-        );
-      } catch (error) {
-        console.error("Error loading materials:", error);
-        setMaterials([]);
+      if (!response.ok) {
+        throw new Error("Could not retrieve materials.");
       }
 
-      setIsLoaded(true);
-    };
+      const data = await response.json();
 
+      setMaterials(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Error loading materials:", error);
+      alert(
+        "Could not connect to the Materials API. Please make sure the backend is running."
+      );
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
     loadMaterials();
 
     window.addEventListener("focus", loadMaterials);
-    window.addEventListener("storage", loadMaterials);
 
     return () => {
       window.removeEventListener("focus", loadMaterials);
-      window.removeEventListener("storage", loadMaterials);
     };
-  }, []);
-
-  // SAVE MATERIALS
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    localStorage.setItem(
-      MATERIALS_STORAGE_KEY,
-      JSON.stringify(materials)
-    );
-  }, [materials, isLoaded]);
+  }, [loadMaterials]);
 
   // STOCK STATUS
   const getStockStatus = (quantity) => {
@@ -188,8 +179,8 @@ export default function Materials() {
     }));
   };
 
-  // ADD OR UPDATE MATERIAL
-  const handleSubmit = (e) => {
+  // ADD OR UPDATE MATERIAL IN MONGODB
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const price = Number(formData.price);
@@ -211,45 +202,85 @@ export default function Materials() {
     }
 
     const materialData = {
-      ...formData,
       name: formData.name.trim(),
+      category: formData.category,
       supplier: formData.supplier.trim(),
       price,
       quantity,
+      unit: formData.unit,
+      description: formData.description.trim(),
     };
 
-    if (editingMaterial) {
-      setMaterials((previous) =>
-        previous.map((item) =>
-          item.id === editingMaterial.id
-            ? { ...item, ...materialData }
-            : item
-        )
-      );
-    } else {
-      setMaterials((previous) => [
-        ...previous,
-        {
-          id: crypto.randomUUID(),
-          ...materialData,
-        },
-      ]);
-    }
+    try {
+      setIsSaving(true);
 
-    closeModal();
+      const url = editingMaterial
+        ? `${MATERIALS_API}/${editingMaterial.id}`
+        : MATERIALS_API;
+
+      const method = editingMaterial ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(materialData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Could not save material."
+        );
+      }
+
+      await loadMaterials();
+
+      closeModal();
+    } catch (error) {
+      console.error("Error saving material:", error);
+
+      alert(
+        error.message ||
+          "Could not save material. Please check your backend."
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // DELETE MATERIAL
-  const deleteMaterial = (id) => {
+  // DELETE MATERIAL FROM MONGODB
+  const deleteMaterial = async (id) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this material?"
     );
 
     if (!confirmed) return;
 
-    setMaterials((previous) =>
-      previous.filter((item) => item.id !== id)
-    );
+    try {
+      const response = await fetch(`${MATERIALS_API}/${id}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Could not delete material."
+        );
+      }
+
+      await loadMaterials();
+    } catch (error) {
+      console.error("Error deleting material:", error);
+
+      alert(
+        error.message ||
+          "Could not delete material. Please check your backend."
+      );
+    }
   };
 
   return (
@@ -370,7 +401,17 @@ export default function Materials() {
             </thead>
 
             <tbody>
-              {filteredMaterials.length > 0 ? (
+              {!isLoaded ? (
+                <tr>
+                  <td colSpan="7">
+                    <div className="no-projects">
+                      <Package size={35} />
+                      <h3>Loading Materials...</h3>
+                      <p>Please wait while materials are retrieved.</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredMaterials.length > 0 ? (
                 filteredMaterials.map((material) => {
                   const status = getStockStatus(material.quantity);
 
@@ -592,6 +633,7 @@ export default function Materials() {
                   type="button"
                   className="cancel-project-btn"
                   onClick={closeModal}
+                  disabled={isSaving}
                 >
                   Cancel
                 </button>
@@ -599,8 +641,11 @@ export default function Materials() {
                 <button
                   type="submit"
                   className="save-project-btn"
+                  disabled={isSaving}
                 >
-                  {editingMaterial
+                  {isSaving
+                    ? "Saving..."
+                    : editingMaterial
                     ? "Update Material"
                     : "Save Material"}
                 </button>

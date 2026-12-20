@@ -7,6 +7,7 @@ const connectDB = require("./config/db");
 
 const clientRoutes = require("./routes/clientRoutes");
 const projectRoutes = require("./routes/projectRoutes");
+const materialRoutes = require("./routes/materialRoutes");
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.get("/", (req, res) => {
 // API routes
 app.use("/api/clients", clientRoutes);
 app.use("/api/projects", projectRoutes);
+app.use("/api/materials", materialRoutes);
 
 // Start server
 const PORT = process.env.PORT || 5000;
