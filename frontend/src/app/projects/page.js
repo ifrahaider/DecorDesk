@@ -12,18 +12,18 @@ import {
   Pencil,
 } from "lucide-react";
 
-const STORAGE_KEY = "decorDeskProjects";
-const CLIENTS_STORAGE_KEY = "decorDeskClients";
+const API_URL = "http://localhost:5000/api/projects";
+const CLIENTS_API_URL = "http://localhost:5000/api/clients";
 
 export default function Projects() {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
-  const [isLoaded, setIsLoaded] = useState(false);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showForm, setShowForm] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -33,58 +33,69 @@ export default function Projects() {
     status: "In Progress",
   });
 
-  // Load projects and registered clients
+  // Load projects and clients directly from MongoDB
   useEffect(() => {
-    function loadData() {
-      try {
-        const savedProjects = localStorage.getItem(STORAGE_KEY);
-        const savedClients = localStorage.getItem(CLIENTS_STORAGE_KEY);
+    let isActive = true;
 
-        if (savedProjects !== null) {
-          const parsedProjects = JSON.parse(savedProjects);
-          setProjects(
-            Array.isArray(parsedProjects) ? parsedProjects : []
-          );
-        } else {
-          setProjects([]);
+    async function loadData(showError = true) {
+      try {
+        const [projectsResponse, clientsResponse] =
+          await Promise.all([
+            fetch(API_URL),
+            fetch(CLIENTS_API_URL),
+          ]);
+
+        if (!projectsResponse.ok || !clientsResponse.ok) {
+          throw new Error("Could not load data from the backend.");
         }
 
-        if (savedClients !== null) {
-          const parsedClients = JSON.parse(savedClients);
-          setClients(
-            Array.isArray(parsedClients) ? parsedClients : []
-          );
-        } else {
-          setClients([]);
+        const databaseProjects = await projectsResponse.json();
+        const databaseClients = await clientsResponse.json();
+
+        if (!Array.isArray(databaseProjects) ||
+            !Array.isArray(databaseClients)) {
+          throw new Error("Invalid data received from the backend.");
+        }
+
+        // Show each registered client email only once
+        const uniqueClients = Array.from(
+          new Map(
+            databaseClients.map((client) => [
+              (client.email || client.id).trim().toLowerCase(),
+              client,
+            ])
+          ).values()
+        );
+
+        if (isActive) {
+          setProjects(databaseProjects);
+          setClients(uniqueClients);
         }
       } catch (error) {
-        console.error("Error loading data:", error);
-      }
+        console.error("Projects loading error:", error);
 
-      setIsLoaded(true);
+        if (isActive && showError) {
+          alert(
+            "Could not connect to the backend. Please check that your backend server is running."
+          );
+        }
+      }
     }
 
     loadData();
 
-    window.addEventListener("focus", loadData);
-    window.addEventListener("storage", loadData);
+    // Refresh data when returning to this page
+    async function handleFocus() {
+      await loadData(false);
+    }
+
+    window.addEventListener("focus", handleFocus);
 
     return () => {
-      window.removeEventListener("focus", loadData);
-      window.removeEventListener("storage", loadData);
+      isActive = false;
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
-
-  // Save projects
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-    } catch (error) {
-      console.error("Error saving projects:", error);
-    }
-  }, [projects, isLoaded]);
 
   // Search and status filtering
   const filteredProjects = projects.filter((project) => {
@@ -136,34 +147,72 @@ export default function Projects() {
     setShowForm(true);
   }
 
-  // Add or update project
-  function handleAddProject(e) {
+  // Add or update project through MongoDB API
+  async function handleAddProject(e) {
     e.preventDefault();
 
-    if (!formData.client.trim()) {
-      alert("Please select a client before saving the project.");
+    if (!formData.name.trim()) {
+      alert("Please enter a project name.");
       return;
     }
 
-    const newProject = {
-      id: editingProjectId ?? crypto.randomUUID(),
-      ...formData,
-      name: formData.name.trim(),
-      client: formData.client.trim(),
-      budget: Number(formData.budget),
-    };
-
-    if (editingProjectId !== null) {
-      setProjects((prev) =>
-        prev.map((project) =>
-          project.id === editingProjectId ? newProject : project
-        )
-      );
-    } else {
-      setProjects((prev) => [newProject, ...prev]);
+    if (!formData.client.trim()) {
+      alert("Please select a registered client.");
+      return;
     }
 
-    closeProjectForm();
+    if (Number(formData.budget) <= 0) {
+      alert("Please enter a valid project budget.");
+      return;
+    }
+
+    const projectData = {
+      name: formData.name.trim(),
+      client: formData.client.trim(),
+      type: formData.type,
+      budget: Number(formData.budget),
+      status: formData.status,
+    };
+
+    setIsSaving(true);
+
+    try {
+      const isEditing = editingProjectId !== null;
+
+      const response = await fetch(
+        isEditing ? `${API_URL}/${editingProjectId}` : API_URL,
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(projectData),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Could not save project.");
+      }
+
+      if (isEditing) {
+        setProjects((prev) =>
+          prev.map((project) =>
+            project.id === editingProjectId ? result : project
+          )
+        );
+      } else {
+        setProjects((prev) => [result, ...prev]);
+      }
+
+      closeProjectForm();
+    } catch (error) {
+      console.error("Error saving project:", error);
+      alert(error.message || "Something went wrong while saving.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   // Edit existing project
@@ -444,13 +493,14 @@ export default function Projects() {
                 <option value="">Select a registered client</option>
 
                 {clients.map((client) => (
-                  <option key={client.id} value={client.name}>
+                  <option
+                    key={client.id || client.email}
+                    value={client.name}
+                  >
                     {client.name}
                   </option>
                 ))}
 
-                {/* Preserve an existing project client if that
-                    client is no longer in the registered list. */}
                 {formData.client &&
                   !clients.some(
                     (client) =>
@@ -520,6 +570,7 @@ export default function Projects() {
                   type="button"
                   className="cancel-project-btn"
                   onClick={closeProjectForm}
+                  disabled={isSaving}
                 >
                   Cancel
                 </button>
@@ -527,9 +578,11 @@ export default function Projects() {
                 <button
                   type="submit"
                   className="save-project-btn"
-                  disabled={clients.length === 0}
+                  disabled={clients.length === 0 || isSaving}
                 >
-                  {editingProjectId !== null
+                  {isSaving
+                    ? "Saving..."
+                    : editingProjectId !== null
                     ? "Update Project"
                     : "Save Project"}
                 </button>

@@ -10,7 +10,7 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 
-const STORAGE_KEY = "decorDeskProjects";
+const API_URL = "http://localhost:5000/api/projects";
 
 export default function Home() {
   const router = useRouter();
@@ -18,30 +18,45 @@ export default function Home() {
   const [projects, setProjects] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Load actual projects from browser storage
+  // Load projects directly from MongoDB through the backend API
   useEffect(() => {
-    function loadProjects() {
+    let isMounted = true;
+
+    async function loadProjects() {
       try {
-        const savedProjects = localStorage.getItem(STORAGE_KEY);
-        const parsedProjects = savedProjects
-          ? JSON.parse(savedProjects)
-          : [];
+        const response = await fetch(API_URL, {
+          cache: "no-store",
+        });
 
-        setProjects(Array.isArray(parsedProjects) ? parsedProjects : []);
+        if (!response.ok) {
+          throw new Error("Failed to load projects");
+        }
+
+        const data = await response.json();
+
+        if (isMounted) {
+          setProjects(Array.isArray(data) ? data : []);
+        }
       } catch (error) {
-        console.error("Error loading dashboard projects:", error);
-        setProjects([]);
-      }
+        console.error("Dashboard loading error:", error);
 
-      setIsLoaded(true);
+        if (isMounted) {
+          setProjects([]);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoaded(true);
+        }
+      }
     }
 
     loadProjects();
 
-    // Refresh dashboard data when returning to this page
+    // Refresh data when returning to the Dashboard
     window.addEventListener("focus", loadProjects);
 
     return () => {
+      isMounted = false;
       window.removeEventListener("focus", loadProjects);
     };
   }, []);
@@ -106,7 +121,7 @@ export default function Home() {
 
             <p>{stat.title}</p>
 
-            <h3>{stat.value.toString().padStart(2, "0")}</h3>
+            <h3>{isLoaded ? stat.value.toString().padStart(2, "0") : "--"}</h3>
 
             <span>{stat.description}</span>
           </div>
@@ -124,7 +139,9 @@ export default function Home() {
           </button>
         </div>
 
-        {isLoaded && recentProjects.length > 0 ? (
+        {!isLoaded ? (
+          <div className="no-projects">Loading projects...</div>
+        ) : recentProjects.length > 0 ? (
           recentProjects.map((project) => (
             <div className="project-card" key={project.id}>
 
@@ -150,11 +167,11 @@ export default function Home() {
 
             </div>
           ))
-        ) : isLoaded ? (
+        ) : (
           <div className="no-projects">
             No projects available. Add your first project!
           </div>
-        ) : null}
+        )}
 
       </section>
 

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Plus,
   Search,
@@ -13,9 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/clients";
-const CLIENTS_STORAGE_KEY = "decorDeskClients";
-const PROJECTS_STORAGE_KEY = "decorDeskProjects";
+const CLIENTS_API = "http://localhost:5000/api/clients";
+const PROJECTS_API = "http://localhost:5000/api/projects";
 
 export default function Clients() {
   const [clients, setClients] = useState([]);
@@ -32,141 +31,53 @@ export default function Clients() {
     phone: "",
   });
 
-  // Load clients from MongoDB and migrate existing LocalStorage records
-  useEffect(() => {
-    async function loadData() {
-      let savedClients = [];
+  // Load clients and projects directly from MongoDB APIs
+  const loadData = useCallback(async () => {
+    try {
+      const [clientsResponse, projectsResponse] = await Promise.all([
+        fetch(CLIENTS_API, { cache: "no-store" }),
+        fetch(PROJECTS_API, { cache: "no-store" }),
+      ]);
 
-      try {
-        const storedClients = localStorage.getItem(CLIENTS_STORAGE_KEY);
-        const storedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
-
-        savedClients = storedClients
-          ? JSON.parse(storedClients)
-          : [];
-
-        const parsedProjects = storedProjects
-          ? JSON.parse(storedProjects)
-          : [];
-
-        setProjects(Array.isArray(parsedProjects) ? parsedProjects : []);
-
-        if (!Array.isArray(savedClients)) {
-          savedClients = [];
-        }
-
-        // Get existing clients from MongoDB
-        let response = await fetch(API_URL);
-
-        if (!response.ok) {
-          throw new Error("Could not retrieve clients from the backend.");
-        }
-
-        let databaseClients = await response.json();
-
-        // Migrate LocalStorage clients that are not already in MongoDB
-        for (const oldClient of savedClients) {
-          const alreadyExists = databaseClients.some(
-            (client) =>
-              client.email.toLowerCase() ===
-              (oldClient.email || "").trim().toLowerCase()
-          );
-
-          if (!alreadyExists) {
-            const addResponse = await fetch(API_URL, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                name: oldClient.name,
-                email: oldClient.email,
-                phone: oldClient.phone,
-              }),
-            });
-
-            if (!addResponse.ok) {
-              throw new Error(
-                `Could not migrate client: ${oldClient.name}`
-              );
-            }
-          }
-        }
-
-        // Retrieve the latest database records
-        response = await fetch(API_URL);
-
-        if (!response.ok) {
-          throw new Error("Could not refresh the clients list.");
-        }
-
-        databaseClients = await response.json();
-
-        setClients(databaseClients);
-      } catch (error) {
-        console.error("Client loading error:", error);
-
-        // Keep existing records visible if backend is unavailable
-        setClients(savedClients);
-
-        alert(
-          "Could not connect to the backend. Please check that your backend server is running."
-        );
+      if (!clientsResponse.ok || !projectsResponse.ok) {
+        throw new Error("Could not retrieve clients or projects.");
       }
 
+      const [clientsData, projectsData] = await Promise.all([
+        clientsResponse.json(),
+        projectsResponse.json(),
+      ]);
+
+      setClients(Array.isArray(clientsData) ? clientsData : []);
+      setProjects(Array.isArray(projectsData) ? projectsData : []);
+    } catch (error) {
+      console.error("Client data loading error:", error);
+      alert(
+        "Could not connect to the backend. Please check that your backend server is running."
+      );
+    } finally {
       setIsLoaded(true);
     }
-
-    loadData();
-
-    async function handleFocus() {
-      try {
-        const response = await fetch(API_URL);
-
-        if (response.ok) {
-          const databaseClients = await response.json();
-          setClients(databaseClients);
-        }
-      } catch (error) {
-        console.error("Could not refresh clients:", error);
-      }
-
-      const savedProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
-
-      try {
-        setProjects(
-          savedProjects ? JSON.parse(savedProjects) : []
-        );
-      } catch (error) {
-        console.error("Error loading projects:", error);
-      }
-    }
-
-    window.addEventListener("focus", handleFocus);
-
-    return () => {
-      window.removeEventListener("focus", handleFocus);
-    };
   }, []);
 
-  // Keep a local backup of database records
   useEffect(() => {
-    if (!isLoaded) return;
+    loadData();
 
-    localStorage.setItem(
-      CLIENTS_STORAGE_KEY,
-      JSON.stringify(clients)
-    );
-  }, [clients, isLoaded]);
+    window.addEventListener("focus", loadData);
+
+    return () => {
+      window.removeEventListener("focus", loadData);
+    };
+  }, [loadData]);
 
   // Match project client names with registered client names
   function getClientProjectCount(client) {
     const clientName = (client.name || "").trim().toLowerCase();
 
-    return projects.filter(
-      (project) =>
-        (project.client || "").trim().toLowerCase() === clientName
-    ).length;
+    return projects.filter((project) => {
+      const projectClient = (project.client || "").trim().toLowerCase();
+      return projectClient === clientName;
+    }).length;
   }
 
   // Search clients
@@ -232,8 +143,8 @@ export default function Clients() {
 
       const response = await fetch(
         isEditing
-          ? `${API_URL}/${editingClientId}`
-          : API_URL,
+          ? `${CLIENTS_API}/${editingClientId}`
+          : CLIENTS_API,
         {
           method: isEditing ? "PUT" : "POST",
           headers: {
@@ -249,16 +160,7 @@ export default function Clients() {
         throw new Error(result.message || "Could not save client.");
       }
 
-      if (isEditing) {
-        setClients((prev) =>
-          prev.map((client) =>
-            client.id === editingClientId ? result : client
-          )
-        );
-      } else {
-        setClients((prev) => [result, ...prev]);
-      }
-
+      await loadData();
       closeClientForm();
     } catch (error) {
       console.error("Save client error:", error);
@@ -297,7 +199,7 @@ export default function Clients() {
     if (!confirmed) return;
 
     try {
-      const response = await fetch(`${API_URL}/${id}`, {
+      const response = await fetch(`${CLIENTS_API}/${id}`, {
         method: "DELETE",
       });
 
@@ -307,9 +209,7 @@ export default function Clients() {
         throw new Error(result.message || "Could not delete client.");
       }
 
-      setClients((prev) =>
-        prev.filter((item) => item.id !== id)
-      );
+      await loadData();
     } catch (error) {
       console.error("Delete client error:", error);
       alert(error.message || "Could not delete client.");
@@ -339,7 +239,7 @@ export default function Clients() {
             <Users size={20} />
           </div>
           <p>Total Clients</p>
-          <h3>{totalClients.toString().padStart(2, "0")}</h3>
+          <h3>{isLoaded ? totalClients.toString().padStart(2, "0") : "--"}</h3>
           <span>All registered clients</span>
         </div>
 
@@ -348,7 +248,7 @@ export default function Clients() {
             <UserCheck size={20} />
           </div>
           <p>Active Clients</p>
-          <h3>{activeClients.toString().padStart(2, "0")}</h3>
+          <h3>{isLoaded ? activeClients.toString().padStart(2, "0") : "--"}</h3>
           <span>With linked projects</span>
         </div>
 
@@ -357,7 +257,7 @@ export default function Clients() {
             <FolderKanban size={20} />
           </div>
           <p>Linked Projects</p>
-          <h3>{totalProjects.toString().padStart(2, "0")}</h3>
+          <h3>{isLoaded ? totalProjects.toString().padStart(2, "0") : "--"}</h3>
           <span>Across registered clients</span>
         </div>
 
@@ -366,7 +266,7 @@ export default function Clients() {
             <UserPlus size={20} />
           </div>
           <p>Unassigned Clients</p>
-          <h3>{unassignedClients.toString().padStart(2, "0")}</h3>
+          <h3>{isLoaded ? unassignedClients.toString().padStart(2, "0") : "--"}</h3>
           <span>Without linked projects</span>
         </div>
 

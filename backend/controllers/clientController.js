@@ -1,4 +1,3 @@
-
 const Client = require("../models/Client");
 
 // GET all clients
@@ -23,6 +22,16 @@ const getClients = async (req, res) => {
 const createClient = async (req, res) => {
   try {
     const { name, email, phone } = req.body;
+    // Prevent duplicate email addresses
+const existingClient = await Client.findOne({
+  email: email.trim().toLowerCase(),
+});
+
+if (existingClient) {
+  return res.status(409).json({
+    message: "A client with this email already exists.",
+  });
+}
 
     if (!name || !email || !phone) {
       return res.status(400).json({
@@ -48,9 +57,15 @@ const createClient = async (req, res) => {
       email: client.email,
       phone: client.phone,
     });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    } catch (error) {
+  if (error.code === 11000) {
+    return res.status(409).json({
+      message: "A client with this email already exists.",
+    });
   }
+
+  res.status(500).json({ message: error.message });
+}
 };
 
 // UPDATE a client

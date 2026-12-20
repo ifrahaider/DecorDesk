@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const clientSchema = new mongoose.Schema(
@@ -9,12 +8,13 @@ const clientSchema = new mongoose.Schema(
       trim: true,
     },
 
-    email: {
-      type: String,
-      required: true,
-      trim: true,
-      lowercase: true,
-    },
+   email: {
+  type: String,
+  required: true,
+  trim: true,
+  lowercase: true,
+  unique: true,
+},
 
     phone: {
       type: String,
