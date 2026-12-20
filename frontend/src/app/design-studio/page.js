@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -19,7 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 
-const PROJECTS_STORAGE_KEY = "decorDeskProjects";
+const PROJECTS_API = "http://localhost:5000/api/projects";
 const CONCEPTS_STORAGE_KEY = "decorDeskDesignConcepts";
 
 const designStyles = [
@@ -52,50 +51,52 @@ export default function DesignStudio() {
     image: "",
   });
 
-  // Load projects and concepts
-  useEffect(() => {
-    function loadData() {
-      try {
-        const savedProjects = localStorage.getItem(
-          PROJECTS_STORAGE_KEY
-        );
+     
+// Load projects from MongoDB and concepts from localStorage
+useEffect(() => {
+  async function loadData() {
+    try {
+      const response = await fetch(PROJECTS_API, {
+        cache: "no-store",
+      });
 
-        const savedConcepts = localStorage.getItem(
-          CONCEPTS_STORAGE_KEY
-        );
-
-        const parsedProjects = savedProjects
-          ? JSON.parse(savedProjects)
-          : [];
-
-        const parsedConcepts = savedConcepts
-          ? JSON.parse(savedConcepts)
-          : [];
-
-        setProjects(
-          Array.isArray(parsedProjects) ? parsedProjects : []
-        );
-
-        setConcepts(
-          Array.isArray(parsedConcepts) ? parsedConcepts : []
-        );
-      } catch (error) {
-        console.error("Error loading Design Studio data:", error);
+      if (!response.ok) {
+        throw new Error("Could not retrieve projects.");
       }
 
+      const projectsData = await response.json();
+
+      const savedConcepts = localStorage.getItem(
+        CONCEPTS_STORAGE_KEY
+      );
+
+      const parsedConcepts = savedConcepts
+        ? JSON.parse(savedConcepts)
+        : [];
+
+      setProjects(
+        Array.isArray(projectsData) ? projectsData : []
+      );
+
+      setConcepts(
+        Array.isArray(parsedConcepts) ? parsedConcepts : []
+      );
+    } catch (error) {
+      console.error("Error loading Design Studio data:", error);
+      alert("Could not load projects. Please check your backend.");
+    } finally {
       setIsLoaded(true);
     }
+  }
 
-    loadData();
+  loadData();
 
-    window.addEventListener("focus", loadData);
-    window.addEventListener("storage", loadData);
+  window.addEventListener("focus", loadData);
 
-    return () => {
-      window.removeEventListener("focus", loadData);
-      window.removeEventListener("storage", loadData);
-    };
-  }, []);
+  return () => {
+    window.removeEventListener("focus", loadData);
+  };
+}, []);
 
   // Save concepts
   useEffect(() => {
