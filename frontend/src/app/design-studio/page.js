@@ -44,6 +44,9 @@ export default function DesignStudio() {
   const [showConceptForm, setShowConceptForm] = useState(false);
   const [editingConceptId, setEditingConceptId] = useState(null);
 
+  // Full image preview state
+  const [previewConcept, setPreviewConcept] = useState(null);
+
   const [formData, setFormData] = useState({
     title: "",
     style: "Modern",
@@ -345,10 +348,14 @@ export default function DesignStudio() {
         (concept) => concept.id !== conceptId
       )
     );
+
+    if (previewConcept?.id === conceptId) {
+      setPreviewConcept(null);
+    }
   }
 
-  // Find thumbnail image from the project's saved concepts
-  function getProjectThumbnail(projectId) {
+  // Find latest concept image for a project
+  function getProjectThumbnailConcept(projectId) {
     const projectImageConcepts = concepts
       .filter(
         (concept) =>
@@ -361,7 +368,7 @@ export default function DesignStudio() {
           new Date(a.updatedAt || 0)
       );
 
-    return projectImageConcepts[0]?.image || "";
+    return projectImageConcepts[0] || null;
   }
 
   return (
@@ -642,10 +649,17 @@ export default function DesignStudio() {
 
                 {concept.image ? (
                   <div className="concept-card-image">
-                    <img
-                      src={concept.image}
-                      alt={concept.title}
-                    />
+                    <button
+                      type="button"
+                      className="image-preview-trigger"
+                      onClick={() => setPreviewConcept(concept)}
+                      title="View full image"
+                    >
+                      <img
+                        src={concept.image}
+                        alt={concept.title}
+                      />
+                    </button>
                   </div>
                 ) : (
                   <div className="concept-card-image-placeholder">
@@ -771,61 +785,75 @@ export default function DesignStudio() {
           {/* Project Cards */}
           <div className="design-gallery">
 
-            {filteredProjects.map((project) => (
+            {filteredProjects.map((project) => {
 
-              <div className="design-card" key={project.id}>
+              const thumbnailConcept =
+                getProjectThumbnailConcept(project.id);
 
-                {/* Project Thumbnail: Uses the latest concept image */}
-                <div className="design-preview">
-                  {getProjectThumbnail(project.id) ? (
-                    <img
-                      src={getProjectThumbnail(project.id)}
-                      alt={`${project.name} design`}
-                      className="design-project-thumbnail"
-                    />
-                  ) : (
-                    <div className="design-preview-icon">
-                      <Sofa size={42} strokeWidth={1.3} />
-                    </div>
-                  )}
+              return (
+                <div className="design-card" key={project.id}>
 
-                  <span className="design-category">
-                    {project.type || "Interior Design"}
-                  </span>
-                </div>
+                  <div className="design-preview">
 
-                <div className="design-card-content">
+                    {thumbnailConcept ? (
+                      <button
+                        type="button"
+                        className="image-preview-trigger project-thumbnail-trigger"
+                        onClick={() =>
+                          setPreviewConcept(thumbnailConcept)
+                        }
+                        title="View design preview"
+                      >
+                        <img
+                          src={thumbnailConcept.image}
+                          alt={`${project.name} design`}
+                          className="design-project-thumbnail"
+                        />
+                      </button>
+                    ) : (
+                      <div className="design-preview-icon">
+                        <Sofa size={42} strokeWidth={1.3} />
+                      </div>
+                    )}
 
-                  <div className="design-card-title">
-                    <div>
-                      <h3>{project.name}</h3>
-                      <p>
-                        {project.client || "No client assigned"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="design-description">
-                    Project status: {project.status || "Not specified"}
-                  </p>
-
-                  <div className="design-card-actions">
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProject(project)}
-                    >
-                      <Palette size={15} />
-                      Open Workspace
-                    </button>
+                    <span className="design-category">
+                      {project.type || "Interior Design"}
+                    </span>
 
                   </div>
 
+                  <div className="design-card-content">
+
+                    <div className="design-card-title">
+                      <div>
+                        <h3>{project.name}</h3>
+                        <p>
+                          {project.client || "No client assigned"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="design-description">
+                      Project status: {project.status || "Not specified"}
+                    </p>
+
+                    <div className="design-card-actions">
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProject(project)}
+                      >
+                        <Palette size={15} />
+                        Open Workspace
+                      </button>
+
+                    </div>
+
+                  </div>
+
                 </div>
-
-              </div>
-
-            ))}
+              );
+            })}
 
             {filteredProjects.length === 0 && (
 
@@ -841,6 +869,45 @@ export default function DesignStudio() {
 
         </section>
 
+      )}
+
+      {/* Full Image Preview Modal */}
+      {previewConcept && (
+        <div
+          className="concept-preview-overlay"
+          onClick={() => setPreviewConcept(null)}
+        >
+          <div
+            className="concept-preview-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="concept-preview-close"
+              onClick={() => setPreviewConcept(null)}
+              aria-label="Close preview"
+            >
+              <X size={22} />
+            </button>
+
+            <div className="concept-preview-image">
+              <img
+                src={previewConcept.image}
+                alt={previewConcept.title}
+              />
+            </div>
+
+            <div className="concept-preview-details">
+              <span className="concept-style-tag">
+                {previewConcept.style}
+              </span>
+
+              <h2>{previewConcept.title}</h2>
+
+              <p>{previewConcept.description}</p>
+            </div>
+          </div>
+        </div>
       )}
 
     </main>

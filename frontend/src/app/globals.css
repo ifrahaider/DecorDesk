@@ -1891,3 +1891,117 @@ input {
   display: block;
   border-radius: inherit;
 }
+
+
+/* Clickable Concept Images */
+
+.image-preview-trigger {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.image-preview-trigger img {
+  transition: transform 0.3s ease;
+}
+
+.image-preview-trigger:hover img {
+  transform: scale(1.04);
+}
+
+.project-thumbnail-trigger {
+  position: absolute;
+  inset: 0;
+}
+
+/* Full Image Preview Modal */
+
+.concept-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(20, 29, 22, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  overflow-y: auto;
+}
+
+.concept-preview-modal {
+  position: relative;
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
+}
+
+.concept-preview-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  color: #303b32;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+}
+
+.concept-preview-image {
+  width: 100%;
+  height: 440px;
+  background: #f4f5ef;
+}
+
+.concept-preview-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.concept-preview-details {
+  padding: 25px;
+}
+
+.concept-preview-details h2 {
+  margin: 14px 0 9px;
+  color: #303b32;
+  font-size: 23px;
+}
+
+.concept-preview-details p {
+  margin: 0;
+  color: #74796f;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .concept-preview-overlay {
+    padding: 12px;
+  }
+
+  .concept-preview-image {
+    height: 280px;
+  }
+
+  .concept-preview-details {
+    padding: 18px;
+  }
+}
