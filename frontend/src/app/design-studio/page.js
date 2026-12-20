@@ -43,8 +43,6 @@ export default function DesignStudio() {
 
   const [showConceptForm, setShowConceptForm] = useState(false);
   const [editingConceptId, setEditingConceptId] = useState(null);
-
-  // Full image preview state
   const [previewConcept, setPreviewConcept] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -871,7 +869,7 @@ export default function DesignStudio() {
 
       )}
 
-      {/* Full Image Preview Modal */}
+      {/* Full Image Preview Modal - Side by Side */}
       {previewConcept && (
         <div
           className="concept-preview-overlay"
@@ -890,6 +888,7 @@ export default function DesignStudio() {
               <X size={22} />
             </button>
 
+            {/* Left Side: Image */}
             <div className="concept-preview-image">
               <img
                 src={previewConcept.image}
@@ -897,14 +896,41 @@ export default function DesignStudio() {
               />
             </div>
 
+            {/* Right Side: Details */}
             <div className="concept-preview-details">
+
+              <span className="concept-preview-label">
+                Design Concept
+              </span>
+
               <span className="concept-style-tag">
                 {previewConcept.style}
               </span>
 
               <h2>{previewConcept.title}</h2>
 
+              <div className="concept-preview-divider" />
+
+              <span className="concept-preview-label">
+                Description
+              </span>
+
               <p>{previewConcept.description}</p>
+
+              <div className="concept-preview-divider" />
+
+              <span className="concept-preview-label">
+                Project
+              </span>
+
+              <p>
+                {projects.find(
+                  (project) =>
+                    String(project.id) ===
+                    String(previewConcept.projectId)
+                )?.name || "Project"}
+              </p>
+
             </div>
           </div>
         </div>

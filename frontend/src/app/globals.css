@@ -440,7 +440,7 @@ input {
   margin-bottom: 20px;
 }
 
-/* DASHBOARD HEADING - MATCH PROJECTS PAGE */
+/* DASHBOARD HEADING */
 
 .section-heading h2,
 .section-heading h3 {
@@ -626,7 +626,7 @@ input {
   color: #858a81;
 }
 
-/* NEW PROJECT BUTTON - SLIGHTLY SMALLER */
+/* NEW PROJECT BUTTON */
 
 .new-project-btn {
   display: flex;
@@ -1025,6 +1025,11 @@ input {
   color: white;
 }
 
+.save-project-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* RESPONSIVE PROJECTS PAGE */
 
 @media (max-width: 1100px) {
@@ -1040,7 +1045,7 @@ input {
   }
 
   .project-stats {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
@@ -1086,8 +1091,7 @@ input {
   }
 }
 
-
-/* DASHBOARD STATISTICS - MATCH PROJECTS PAGE */
+/* DASHBOARD STATISTICS */
 
 .stats {
   display: grid;
@@ -1135,7 +1139,6 @@ input {
     grid-template-columns: 1fr;
   }
 }
-
 
 /* DESIGN STUDIO */
 
@@ -1292,13 +1295,14 @@ input {
 }
 
 .design-view-preview {
-  height: 180px;
-  border-radius: 10px;
-  margin: 15px 0;
+  width: 100%;
+  height: 240px;
+  border-radius: 9px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #344a3e;
+  margin: 15px 0;
 }
 
 @media (max-width: 1100px) {
@@ -1313,8 +1317,7 @@ input {
   }
 }
 
-
-/* Design Studio - Image Upload */
+/* DESIGN STUDIO IMAGE UPLOAD */
 
 .design-preview.has-design-image {
   padding: 0;
@@ -1424,28 +1427,13 @@ input {
   color: #c34c4c;
 }
 
-.design-view-preview {
-  width: 100%;
-  height: 240px;
-  border-radius: 9px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 15px 0;
-}
-
 .design-view-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.save-project-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
+/* DESIGN WORKSPACE PLACEHOLDER */
 
 .design-workspace-placeholder {
   min-height: 300px;
@@ -1478,8 +1466,7 @@ input {
   max-width: 450px;
 }
 
-
-/* Design Workspace */
+/* DESIGN WORKSPACE */
 
 .workspace-overview {
   display: grid;
@@ -1637,7 +1624,8 @@ input {
 
 .concept-card {
   min-width: 0;
-  padding: 21px;
+  padding: 0;
+  overflow: hidden;
   background: white;
   border: 1px solid #e8e9e0;
   border-radius: 12px;
@@ -1760,6 +1748,8 @@ input {
   line-height: 1.6;
 }
 
+/* RESPONSIVE WORKSPACE */
+
 @media (max-width: 700px) {
   .workspace-overview {
     grid-template-columns: 1fr;
@@ -1780,8 +1770,7 @@ input {
   }
 }
 
-
-/* Design Concept Image Upload */
+/* CONCEPT IMAGE UPLOAD */
 
 .concept-image-upload {
   min-height: 125px;
@@ -1842,10 +1831,7 @@ input {
   cursor: pointer;
 }
 
-.concept-card {
-  overflow: hidden;
-  padding: 0;
-}
+/* CONCEPT CARD IMAGES */
 
 .concept-card-image {
   width: 100%;
@@ -1881,8 +1867,7 @@ input {
   padding: 21px;
 }
 
-
-/* Design Studio Project Thumbnail */
+/* DESIGN STUDIO PROJECT THUMBNAIL */
 
 .design-project-thumbnail {
   width: 100%;
@@ -1892,8 +1877,7 @@ input {
   border-radius: inherit;
 }
 
-
-/* Clickable Concept Images */
+/* CLICKABLE CONCEPT IMAGES */
 
 .image-preview-trigger {
   display: block;
@@ -1919,7 +1903,7 @@ input {
   inset: 0;
 }
 
-/* Full Image Preview Modal */
+/* FULL IMAGE PREVIEW MODAL - SIDE BY SIDE */
 
 .concept-preview-overlay {
   position: fixed;
@@ -1935,12 +1919,15 @@ input {
 
 .concept-preview-modal {
   position: relative;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
   width: 100%;
-  max-width: 850px;
+  max-width: 1000px;
+  min-height: 500px;
   max-height: 90vh;
-  overflow-y: auto;
+  overflow: hidden;
   background: #ffffff;
-  border-radius: 14px;
+  border-radius: 15px;
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.25);
 }
 
@@ -1948,7 +1935,7 @@ input {
   position: absolute;
   top: 14px;
   right: 14px;
-  z-index: 2;
+  z-index: 3;
   width: 38px;
   height: 38px;
   display: flex;
@@ -1964,8 +1951,13 @@ input {
 
 .concept-preview-image {
   width: 100%;
-  height: 440px;
+  height: 100%;
+  min-height: 500px;
   background: #f4f5ef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .concept-preview-image img {
@@ -1976,32 +1968,173 @@ input {
 }
 
 .concept-preview-details {
-  padding: 25px;
+  padding: 45px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 15px;
+  overflow-y: auto;
+}
+
+.concept-preview-details .concept-style-tag {
+  align-self: flex-start;
 }
 
 .concept-preview-details h2 {
-  margin: 14px 0 9px;
+  margin: 0;
   color: #303b32;
-  font-size: 23px;
+  font-size: 25px;
+  line-height: 1.35;
 }
 
 .concept-preview-details p {
   margin: 0;
   color: #74796f;
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 600px) {
+.concept-preview-label {
+  color: #899184;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.concept-preview-divider {
+  width: 100%;
+  height: 1px;
+  background: #e9ebe5;
+}
+
+/* RESPONSIVE IMAGE PREVIEW */
+
+@media (max-width: 700px) {
   .concept-preview-overlay {
     padding: 12px;
   }
 
+  .concept-preview-modal {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+    max-height: 94vh;
+    overflow-y: auto;
+  }
+
   .concept-preview-image {
-    height: 280px;
+    min-height: 0;
+    height: 300px;
   }
 
   .concept-preview-details {
-    padding: 18px;
+    padding: 24px;
+    gap: 12px;
+  }
+
+  .concept-preview-details h2 {
+    font-size: 21px;
+  }
+}
+
+
+/* FIXED CONCEPT IMAGE PREVIEW */
+
+.concept-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 30, 23, 0.72);
+}
+
+.concept-preview-modal {
+  width: 100%;
+  max-width: 1050px;
+  height: min(650px, 85vh);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+/* Image area */
+.concept-preview-image {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  background: #f3f4ef;
+}
+
+/* Details area */
+.concept-preview-details {
+  min-width: 0;
+  height: 100%;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  background: #ffffff;
+}
+
+.concept-preview-details h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.4;
+  color: #303b32;
+  overflow-wrap: anywhere;
+}
+
+.concept-preview-details p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #626b62;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Mobile layout */
+@media (max-width: 700px) {
+  .concept-preview-overlay {
+    padding: 12px;
+  }
+
+  .concept-preview-modal {
+    max-width: 480px;
+    height: auto;
+    max-height: 90vh;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(220px, 40vh) auto;
+    overflow-y: auto;
+  }
+
+  .concept-preview-image {
+    width: 100%;
+    height: 100%;
+    min-height: 220px;
+    max-height: 40vh;
+  }
+
+  .concept-preview-details {
+    height: auto;
+    padding: 22px;
+    overflow: visible;
+  }
+
+  .concept-preview-details h2 {
+    font-size: 20px;
   }
 }
