@@ -15,6 +15,8 @@ import {
   Trash2,
   X,
   Save,
+  ImagePlus,
+  Upload,
 } from "lucide-react";
 
 const PROJECTS_STORAGE_KEY = "decorDeskProjects";
@@ -46,9 +48,10 @@ export default function DesignStudio() {
     title: "",
     style: "Modern",
     description: "",
+    image: "",
   });
 
-  // Load projects and design concepts
+  // Load projects and concepts
   useEffect(() => {
     function loadData() {
       try {
@@ -93,7 +96,7 @@ export default function DesignStudio() {
     };
   }, []);
 
-  // Save concepts to Local Storage
+  // Save concepts
   useEffect(() => {
     if (!isLoaded) return;
 
@@ -103,9 +106,10 @@ export default function DesignStudio() {
         JSON.stringify(concepts)
       );
     } catch (error) {
-      console.error("Error saving design concepts:", error);
+      console.error("Error saving concepts:", error);
+
       alert(
-        "Unable to save concepts. Your browser storage may be full."
+        "Unable to save. The image may be too large for browser storage. Try a smaller image."
       );
     }
   }, [concepts, isLoaded]);
@@ -138,7 +142,7 @@ export default function DesignStudio() {
     );
   });
 
-  // Project statistics
+  // Statistics
   const activeProjects = projects.filter(
     (project) =>
       (project.status || "").toLowerCase() === "in progress"
@@ -154,7 +158,7 @@ export default function DesignStudio() {
       (project.status || "").toLowerCase() === "under review"
   ).length;
 
-  // Get concepts belonging only to the selected project
+  // Concepts for selected project only
   const projectConcepts = selectedProject
     ? concepts.filter(
         (concept) =>
@@ -163,12 +167,13 @@ export default function DesignStudio() {
       )
     : [];
 
-  // Reset concept form
+  // Reset form
   function resetConceptForm() {
     setFormData({
       title: "",
       style: "Modern",
       description: "",
+      image: "",
     });
 
     setEditingConceptId(null);
@@ -183,9 +188,97 @@ export default function DesignStudio() {
       title: "",
       style: "Modern",
       description: "",
+      image: "",
     });
 
     setShowConceptForm(true);
+  }
+
+  // Compress uploaded image before storing it
+  function handleImageUpload(e) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image file.");
+      e.target.value = "";
+      return;
+    }
+
+    const maxFileSize = 10 * 1024 * 1024;
+
+    if (file.size > maxFileSize) {
+      alert("Please select an image smaller than 10 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const image = new Image();
+
+      image.onload = () => {
+        const maxDimension = 1000;
+
+        let width = image.width;
+        let height = image.height;
+
+        if (width > maxDimension || height > maxDimension) {
+          const scale = Math.min(
+            maxDimension / width,
+            maxDimension / height
+          );
+
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          alert("Unable to process this image.");
+          return;
+        }
+
+        context.drawImage(image, 0, 0, width, height);
+
+        const compressedImage = canvas.toDataURL(
+          "image/jpeg",
+          0.75
+        );
+
+        setFormData((previousData) => ({
+          ...previousData,
+          image: compressedImage,
+        }));
+      };
+
+      image.onerror = () => {
+        alert("Unable to read this image.");
+      };
+
+      image.src = reader.result;
+    };
+
+    reader.onerror = () => {
+      alert("Unable to upload this image.");
+    };
+
+    reader.readAsDataURL(file);
+  }
+
+  // Remove uploaded image
+  function removeImage() {
+    setFormData((previousData) => ({
+      ...previousData,
+      image: "",
+    }));
   }
 
   // Save or update concept
@@ -200,6 +293,7 @@ export default function DesignStudio() {
       title: formData.title.trim(),
       style: formData.style,
       description: formData.description.trim(),
+      image: formData.image,
       updatedAt: new Date().toISOString(),
     };
 
@@ -232,6 +326,7 @@ export default function DesignStudio() {
       title: concept.title || "",
       style: concept.style || "Modern",
       description: concept.description || "",
+      image: concept.image || "",
     });
 
     setShowConceptForm(true);
@@ -250,6 +345,23 @@ export default function DesignStudio() {
         (concept) => concept.id !== conceptId
       )
     );
+  }
+
+  // Find thumbnail image from the project's saved concepts
+  function getProjectThumbnail(projectId) {
+    const projectImageConcepts = concepts
+      .filter(
+        (concept) =>
+          String(concept.projectId) === String(projectId) &&
+          concept.image
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt || 0) -
+          new Date(a.updatedAt || 0)
+      );
+
+    return projectImageConcepts[0]?.image || "";
   }
 
   return (
@@ -296,7 +408,7 @@ export default function DesignStudio() {
 
       </section>
 
-      {/* Individual Project Workspace */}
+      {/* Selected Project Workspace */}
       {selectedProject ? (
 
         <section className="projects-table-section">
@@ -380,7 +492,7 @@ export default function DesignStudio() {
                       : "Create Design Concept"}
                   </h3>
                   <p>
-                    Add the basic details of your design idea.
+                    Add the details and reference image for your concept.
                   </p>
                 </div>
 
@@ -404,7 +516,7 @@ export default function DesignStudio() {
                       type="text"
                       required
                       maxLength={70}
-                      placeholder="e.g. Modern Living Room Concept"
+                      placeholder="e.g. Minimalist Kitchen"
                       value={formData.title}
                       onChange={(e) =>
                         setFormData({
@@ -434,6 +546,47 @@ export default function DesignStudio() {
                     </select>
                   </div>
 
+                </div>
+
+                {/* Image Upload */}
+                <div className="concept-form-field">
+                  <label>Design Reference Image</label>
+
+                  <label className="concept-image-upload">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                    />
+
+                    <Upload size={20} />
+
+                    <span>
+                      {formData.image
+                        ? "Choose another image"
+                        : "Click to upload an image"}
+                    </span>
+
+                    <small>PNG, JPG, WEBP · Maximum 10 MB</small>
+                  </label>
+
+                  {formData.image && (
+                    <div className="concept-image-preview">
+                      <img
+                        src={formData.image}
+                        alt="Design concept preview"
+                      />
+
+                      <button
+                        type="button"
+                        className="remove-concept-image"
+                        onClick={removeImage}
+                      >
+                        <X size={15} />
+                        Remove Image
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="concept-form-field">
@@ -487,43 +640,61 @@ export default function DesignStudio() {
 
               <article className="concept-card" key={concept.id}>
 
-                <div className="concept-card-top">
-                  <div className="concept-card-icon">
-                    <Palette size={23} />
+                {concept.image ? (
+                  <div className="concept-card-image">
+                    <img
+                      src={concept.image}
+                      alt={concept.title}
+                    />
+                  </div>
+                ) : (
+                  <div className="concept-card-image-placeholder">
+                    <ImagePlus size={35} />
+                    <span>No design image</span>
+                  </div>
+                )}
+
+                <div className="concept-card-content">
+
+                  <div className="concept-card-top">
+                    <div className="concept-card-icon">
+                      <Palette size={23} />
+                    </div>
+
+                    <span className="concept-style-tag">
+                      {concept.style}
+                    </span>
                   </div>
 
-                  <span className="concept-style-tag">
-                    {concept.style}
-                  </span>
-                </div>
+                  <h3>{concept.title}</h3>
 
-                <h3>{concept.title}</h3>
+                  <p>{concept.description}</p>
 
-                <p>{concept.description}</p>
+                  <div className="concept-card-footer">
 
-                <div className="concept-card-footer">
+                    <span>Design Concept</span>
 
-                  <span>Design Concept</span>
+                    <div className="concept-card-actions">
 
-                  <div className="concept-card-actions">
+                      <button
+                        type="button"
+                        title="Edit concept"
+                        onClick={() => handleEditConcept(concept)}
+                      >
+                        <Pencil size={16} />
+                      </button>
 
-                    <button
-                      type="button"
-                      title="Edit concept"
-                      onClick={() => handleEditConcept(concept)}
-                    >
-                      <Pencil size={16} />
-                    </button>
+                      <button
+                        type="button"
+                        title="Delete concept"
+                        onClick={() =>
+                          handleDeleteConcept(concept.id)
+                        }
+                      >
+                        <Trash2 size={16} />
+                      </button>
 
-                    <button
-                      type="button"
-                      title="Delete concept"
-                      onClick={() =>
-                        handleDeleteConcept(concept.id)
-                      }
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    </div>
 
                   </div>
 
@@ -604,10 +775,19 @@ export default function DesignStudio() {
 
               <div className="design-card" key={project.id}>
 
+                {/* Project Thumbnail: Uses the latest concept image */}
                 <div className="design-preview">
-                  <div className="design-preview-icon">
-                    <Sofa size={42} strokeWidth={1.3} />
-                  </div>
+                  {getProjectThumbnail(project.id) ? (
+                    <img
+                      src={getProjectThumbnail(project.id)}
+                      alt={`${project.name} design`}
+                      className="design-project-thumbnail"
+                    />
+                  ) : (
+                    <div className="design-preview-icon">
+                      <Sofa size={42} strokeWidth={1.3} />
+                    </div>
+                  )}
 
                   <span className="design-category">
                     {project.type || "Interior Design"}
