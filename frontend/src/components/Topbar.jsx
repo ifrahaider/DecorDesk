@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -12,11 +13,23 @@ import {
   Users,
   Package,
   X,
+  CheckCheck,
+  ClipboardCheck,
+  Clock,
+  AlertCircle,
+  CheckCircle2,
+  BellRing,
 } from "lucide-react";
 
 const PROJECTS_API = "http://localhost:5000/api/projects";
 const CLIENTS_API = "http://localhost:5000/api/clients";
 const MATERIALS_API = "http://localhost:5000/api/materials";
+const TASKS_API = "http://localhost:5000/api/tasks";
+const APPROVALS_API = "http://localhost:5000/api/approvals";
+
+const SNAPSHOT_KEY = "decordesk-notification-snapshot-v1";
+const EVENTS_KEY = "decordesk-notification-events-v1";
+const READ_KEY = "decordesk-read-notifications-v1";
 
 const pageNames = {
   "/": "Dashboard",
@@ -28,7 +41,74 @@ const pageNames = {
   "/approvals": "Approvals",
   "/budget": "Budget & Expenses",
   "/reports": "Reports & Analytics",
+  "/settings": "Settings",
+  "/help": "Help & Support",
 };
+
+function getRecordId(record) {
+  return String(record?.id || record?._id || "");
+}
+
+function getArray(data) {
+  return Array.isArray(data) ? data : [];
+}
+
+function getLocalDate(dateValue) {
+  if (!dateValue) return null;
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  );
+}
+
+function getTaskDueNotification(task) {
+  if ((task.status || "").toLowerCase() === "completed") {
+    return null;
+  }
+
+  const dueDate = getLocalDate(task.dueDate);
+
+  if (!dueDate) return null;
+
+  const today = getLocalDate(new Date());
+
+  const difference = Math.round(
+    (dueDate - today) / (1000 * 60 * 60 * 24)
+  );
+
+  if (difference < 0) {
+    return {
+      id: `task-overdue-${getRecordId(task)}`,
+      title: "Overdue task",
+      message: `${task.title} · ${task.project}`,
+      href: "/tasks",
+      type: "overdue",
+      date: dueDate,
+    };
+  }
+
+  if (difference <= 3) {
+    return {
+      id: `task-due-${getRecordId(task)}`,
+      title:
+        difference === 0
+          ? "Task due today"
+          : `Task due in ${difference} day${difference === 1 ? "" : "s"}`,
+      message: `${task.title} · ${task.project}`,
+      href: "/tasks",
+      type: "task",
+      date: dueDate,
+    };
+  }
+
+  return null;
+}
 
 export default function Topbar() {
   const pathname = usePathname();
@@ -38,6 +118,11 @@ export default function Topbar() {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [approvals, setApprovals] = useState([]);
+
+  const [events, setEvents] = useState([]);
+  const [readIds, setReadIds] = useState([]);
 
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -45,40 +130,217 @@ export default function Topbar() {
 
   const currentPage = pageNames[pathname] || "DecorDesk";
 
-  // Load data for global search and notifications
+  // LOAD SAVED NOTIFICATION STATUS
   useEffect(() => {
+    try {
+      const savedRead = JSON.parse(
+        localStorage.getItem(READ_KEY) || "[]"
+      );
+
+      const savedEvents = JSON.parse(
+        localStorage.getItem(EVENTS_KEY) || "[]"
+      );
+
+      setReadIds(Array.isArray(savedRead) ? savedRead : []);
+      setEvents(Array.isArray(savedEvents) ? savedEvents : []);
+    } catch (error) {
+      console.error("Notification storage error:", error);
+    }
+  }, []);
+
+  // FETCH DATA AND DETECT NEW RECORDS
+  useEffect(() => {
+    let active = true;
+
     async function loadHeaderData() {
       try {
-        const [projectsResponse, clientsResponse, materialsResponse] =
-          await Promise.all([
-            fetch(PROJECTS_API, { cache: "no-store" }),
-            fetch(CLIENTS_API, { cache: "no-store" }),
-            fetch(MATERIALS_API, { cache: "no-store" }),
-          ]);
+        const responses = await Promise.all([
+          fetch(PROJECTS_API, { cache: "no-store" }),
+          fetch(CLIENTS_API, { cache: "no-store" }),
+          fetch(MATERIALS_API, { cache: "no-store" }),
+          fetch(TASKS_API, { cache: "no-store" }),
+          fetch(APPROVALS_API, { cache: "no-store" }),
+        ]);
 
-        if (projectsResponse.ok) {
-          const data = await projectsResponse.json();
-          setProjects(Array.isArray(data) ? data : []);
+        const data = await Promise.all(
+          responses.map(async (response) => {
+            if (!response.ok) return [];
+            return getArray(await response.json());
+          })
+        );
+
+        if (!active) return;
+
+        const [
+          projectData,
+          clientData,
+          materialData,
+          taskData,
+          approvalData,
+        ] = data;
+
+        setProjects(projectData);
+        setClients(clientData);
+        setMaterials(materialData);
+        setTasks(taskData);
+        setApprovals(approvalData);
+
+        const currentSnapshot = {
+          projects: projectData.map(getRecordId).filter(Boolean),
+          clients: clientData.map(getRecordId).filter(Boolean),
+          materials: materialData.map(getRecordId).filter(Boolean),
+          tasks: taskData.map(getRecordId).filter(Boolean),
+          approvals: Object.fromEntries(
+            approvalData
+              .filter((item) => getRecordId(item))
+              .map((item) => [
+                getRecordId(item),
+                item.status || "Pending",
+              ])
+          ),
+        };
+
+        const savedSnapshot = JSON.parse(
+          localStorage.getItem(SNAPSHOT_KEY) || "null"
+        );
+
+        // FIRST VISIT: SAVE EXISTING RECORDS AS BASELINE
+        if (!savedSnapshot) {
+          localStorage.setItem(
+            SNAPSHOT_KEY,
+            JSON.stringify(currentSnapshot)
+          );
+          return;
         }
 
-        if (clientsResponse.ok) {
-          const data = await clientsResponse.json();
-          setClients(Array.isArray(data) ? data : []);
+        const newEvents = [];
+
+        const previousEvents = JSON.parse(
+          localStorage.getItem(EVENTS_KEY) || "[]"
+        );
+
+        function addNewRecords(
+          currentRecords,
+          previousIds,
+          type,
+          title,
+          href,
+          getMessage
+        ) {
+          const oldIds = new Set(previousIds || []);
+
+          currentRecords.forEach((record) => {
+            const recordId = getRecordId(record);
+
+            if (recordId && !oldIds.has(recordId)) {
+              newEvents.push({
+                id: `new-${type}-${recordId}`,
+                title,
+                message: getMessage(record),
+                href,
+                type,
+                createdAt: new Date().toISOString(),
+              });
+            }
+          });
         }
 
-        if (materialsResponse.ok) {
-          const data = await materialsResponse.json();
-          setMaterials(Array.isArray(data) ? data : []);
+        addNewRecords(
+          projectData,
+          savedSnapshot.projects,
+          "project",
+          "New project added",
+          "/projects",
+          (item) => item.name || "A new project was created."
+        );
+
+        addNewRecords(
+          clientData,
+          savedSnapshot.clients,
+          "client",
+          "New client added",
+          "/clients",
+          (item) => item.name || "A new client was added."
+        );
+
+        addNewRecords(
+          taskData,
+          savedSnapshot.tasks,
+          "task",
+          "New task assigned",
+          "/tasks",
+          (item) => item.title || "A new task was created."
+        );
+
+        addNewRecords(
+          approvalData,
+          Object.keys(savedSnapshot.approvals || {}),
+          "approval",
+          "New approval submitted",
+          "/approvals",
+          (item) => item.clientName || "A new approval is waiting."
+        );
+
+        // DETECT APPROVAL STATUS CHANGES
+        approvalData.forEach((approval) => {
+          const id = getRecordId(approval);
+          const previousStatus = savedSnapshot.approvals?.[id];
+
+          if (
+            id &&
+            previousStatus &&
+            previousStatus !== approval.status
+          ) {
+            newEvents.push({
+              id: `approval-status-${id}-${approval.status}`,
+              title: "Approval status updated",
+              message: `${approval.clientName || "Client"} · ${approval.status}`,
+              href: "/approvals",
+              type: "approval",
+              createdAt: new Date().toISOString(),
+            });
+          }
+        });
+
+        let updatedEvents = previousEvents;
+
+        if (newEvents.length > 0) {
+          updatedEvents = [
+            ...newEvents,
+            ...previousEvents.filter(
+              (oldEvent) =>
+                !newEvents.some((event) => event.id === oldEvent.id)
+            ),
+          ].slice(0, 40);
+
+          localStorage.setItem(
+            EVENTS_KEY,
+            JSON.stringify(updatedEvents)
+          );
         }
+
+        setEvents(updatedEvents);
+
+        localStorage.setItem(
+          SNAPSHOT_KEY,
+          JSON.stringify(currentSnapshot)
+        );
       } catch (error) {
         console.error("Topbar data loading error:", error);
       }
     }
 
     loadHeaderData();
+
+    const interval = setInterval(loadHeaderData, 30000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, []);
 
-  // Global search results
+  // GLOBAL SEARCH RESULTS
   const searchResults = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -86,7 +348,7 @@ export default function Topbar() {
 
     const results = [
       ...projects.map((project) => ({
-        id: project.id,
+        id: getRecordId(project),
         title: project.name,
         subtitle: `Project · ${project.client || "No client"}`,
         href: "/projects",
@@ -95,7 +357,7 @@ export default function Topbar() {
       })),
 
       ...clients.map((client) => ({
-        id: client.id,
+        id: getRecordId(client),
         title: client.name,
         subtitle: `Client · ${client.email || ""}`,
         href: "/clients",
@@ -104,7 +366,7 @@ export default function Topbar() {
       })),
 
       ...materials.map((material) => ({
-        id: material.id,
+        id: getRecordId(material),
         title: material.name,
         subtitle: `Material · ${material.category || ""}`,
         href: "/materials",
@@ -122,11 +384,90 @@ export default function Topbar() {
       .slice(0, 8);
   }, [search, projects, clients, materials]);
 
-  // Projects under review become notifications
-  const notifications = projects.filter(
-    (project) =>
-      (project.status || "").toLowerCase() === "under review"
-  );
+  // BUILD NOTIFICATIONS
+  const notifications = useMemo(() => {
+    const activeNotifications = [];
+
+    projects
+      .filter(
+        (project) =>
+          (project.status || "").toLowerCase() === "under review"
+      )
+      .forEach((project) => {
+        activeNotifications.push({
+          id: `project-review-${getRecordId(project)}`,
+          title: "Project awaiting review",
+          message: project.name || "A project needs review.",
+          href: "/projects",
+          type: "project",
+        });
+      });
+
+    approvals
+      .filter(
+        (approval) =>
+          (approval.status || "").toLowerCase() === "pending"
+      )
+      .forEach((approval) => {
+        activeNotifications.push({
+          id: `approval-pending-${getRecordId(approval)}`,
+          title: "Pending approval",
+          message: `${approval.clientName || "Client"} · Waiting for review`,
+          href: "/approvals",
+          type: "approval",
+        });
+      });
+
+    tasks.forEach((task) => {
+      const notification = getTaskDueNotification(task);
+
+      if (notification) {
+        activeNotifications.push(notification);
+      }
+    });
+
+    return [...events, ...activeNotifications]
+      .filter(
+        (item, index, array) =>
+          array.findIndex((other) => other.id === item.id) === index
+      )
+      .sort((a, b) => {
+        const dateA = new Date(a.createdAt || a.date || 0).getTime();
+        const dateB = new Date(b.createdAt || b.date || 0).getTime();
+
+        return dateB - dateA;
+      });
+  }, [events, projects, approvals, tasks]);
+
+  const unreadCount = notifications.filter(
+    (item) => !readIds.includes(item.id)
+  ).length;
+
+  // TOGGLE INDIVIDUAL READ STATUS
+  function toggleNotificationRead(id) {
+    setReadIds((previous) => {
+      const updated = previous.includes(id)
+        ? previous.filter((readId) => readId !== id)
+        : [...previous, id];
+
+      localStorage.setItem(READ_KEY, JSON.stringify(updated));
+
+      return updated;
+    });
+  }
+
+  // MARK ALL AS READ
+  function markAllAsRead() {
+    const allIds = notifications.map((item) => item.id);
+
+    setReadIds((previous) => {
+      const updated = [...new Set([...previous, ...allIds])];
+
+      localStorage.setItem(READ_KEY, JSON.stringify(updated));
+
+      return updated;
+    });
+  }
 
   function openSearchResult(href) {
     router.push(href);
@@ -134,14 +475,28 @@ export default function Topbar() {
     setShowSearchResults(false);
   }
 
+  function openNotification(notification) {
+    router.push(notification.href);
+    setShowNotifications(false);
+  }
+
   function goToDashboard() {
     router.push("/");
     setShowProfile(false);
   }
 
+  function getNotificationIcon(type) {
+    if (type === "approval") return ClipboardCheck;
+    if (type === "task") return Clock;
+    if (type === "overdue") return AlertCircle;
+    if (type === "client") return Users;
+    if (type === "project") return FolderKanban;
+
+    return BellRing;
+  }
+
   return (
     <header className="topbar">
-
       <div className="topbar-heading">
         <div className="breadcrumb">
           Workspace <span>/</span> {currentPage}
@@ -153,11 +508,8 @@ export default function Topbar() {
 
       <div className="topbar-actions">
 
-        {/* Global Search */}
-        <div
-          className="search-box"
-          style={{ position: "relative" }}
-        >
+        {/* GLOBAL SEARCH */}
+        <div className="search-box" style={{ position: "relative" }}>
           <Search size={18} />
 
           <input
@@ -198,34 +550,8 @@ export default function Topbar() {
           )}
 
           {showSearchResults && search.trim() && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 12px)",
-                right: 0,
-                width: "320px",
-                maxWidth: "85vw",
-                background: "#ffffff",
-                border: "1px solid #e7e7e2",
-                borderRadius: "12px",
-                boxShadow: "0 12px 35px rgba(0,0,0,0.12)",
-                zIndex: 1000,
-                padding: "10px",
-                maxHeight: "350px",
-                overflowY: "auto",
-              }}
-            >
-              <p
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  color: "#85877f",
-                  padding: "7px 9px",
-                  textTransform: "uppercase",
-                }}
-              >
-                Search Results
-              </p>
+            <div className="topbar-search-results">
+              <p className="topbar-dropdown-label">Search Results</p>
 
               {searchResults.length > 0 ? (
                 searchResults.map((result, index) => {
@@ -236,60 +562,19 @@ export default function Topbar() {
                       type="button"
                       key={`${result.type}-${result.id || index}`}
                       onClick={() => openSearchResult(result.href)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "11px",
-                        width: "100%",
-                        padding: "11px 9px",
-                        border: "none",
-                        borderRadius: "8px",
-                        background: "transparent",
-                        textAlign: "left",
-                        cursor: "pointer",
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = "#f5f6f1";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = "transparent";
-                      }}
+                      className="topbar-search-result"
                     >
                       <ResultIcon size={18} color="#53664f" />
 
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <strong
-                          style={{
-                            display: "block",
-                            fontSize: "13px",
-                            color: "#30352e",
-                          }}
-                        >
-                          {result.title}
-                        </strong>
-
-                        <small
-                          style={{
-                            display: "block",
-                            fontSize: "11px",
-                            color: "#85877f",
-                            marginTop: "3px",
-                          }}
-                        >
-                          {result.subtitle}
-                        </small>
+                      <span>
+                        <strong>{result.title}</strong>
+                        <small>{result.subtitle}</small>
                       </span>
                     </button>
                   );
                 })
               ) : (
-                <p
-                  style={{
-                    padding: "15px 9px",
-                    fontSize: "13px",
-                    color: "#85877f",
-                  }}
-                >
+                <p className="topbar-empty-search">
                   No matching results found.
                 </p>
               )}
@@ -297,12 +582,13 @@ export default function Topbar() {
           )}
         </div>
 
-        {/* Notifications */}
-        <div style={{ position: "relative" }}>
+        {/* NOTIFICATIONS */}
+        <div className="topbar-notification-wrapper">
           <button
             type="button"
             className="notification-btn"
-            aria-label="Notifications"
+            aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+            aria-expanded={showNotifications}
             onClick={() => {
               setShowNotifications(!showNotifications);
               setShowProfile(false);
@@ -311,111 +597,110 @@ export default function Topbar() {
           >
             <Bell size={19} />
 
-            {notifications.length > 0 && (
-              <span className="notification-dot"></span>
+            {unreadCount > 0 && (
+              <span className="notification-count">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
             )}
           </button>
 
           {showNotifications && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 12px)",
-                right: 0,
-                width: "300px",
-                maxWidth: "85vw",
-                background: "#ffffff",
-                border: "1px solid #e7e7e2",
-                borderRadius: "12px",
-                boxShadow: "0 12px 35px rgba(0,0,0,0.12)",
-                zIndex: 1000,
-                padding: "15px",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <strong style={{ color: "#30352e", fontSize: "14px" }}>
-                  Notifications
-                </strong>
+            <div className="topbar-notification-panel">
+              <div className="topbar-notification-header">
+                <div>
+                  <strong>Notifications</strong>
+                  <span>
+                    {unreadCount > 0
+                      ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`
+                      : "You're all caught up"}
+                  </span>
+                </div>
 
                 <button
                   type="button"
+                  className="topbar-close-btn"
                   onClick={() => setShowNotifications(false)}
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    cursor: "pointer",
-                  }}
+                  aria-label="Close notifications"
                 >
-                  <X size={17} />
+                  <X size={18} />
                 </button>
               </div>
 
-              {notifications.length > 0 ? (
-                notifications.map((project) => (
-                  <button
-                    type="button"
-                    key={project.id}
-                    onClick={() => {
-                      router.push("/projects");
-                      setShowNotifications(false);
-                    }}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      textAlign: "left",
-                      padding: "12px 9px",
-                      marginBottom: "6px",
-                      border: "none",
-                      borderRadius: "8px",
-                      background: "#f7f7f3",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <strong
-                      style={{
-                        display: "block",
-                        fontSize: "13px",
-                        color: "#30352e",
-                      }}
-                    >
-                      Project awaiting review
-                    </strong>
-
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: "12px",
-                        color: "#77796f",
-                        marginTop: "4px",
-                      }}
-                    >
-                      {project.name}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <p
-                  style={{
-                    fontSize: "13px",
-                    color: "#85877f",
-                    padding: "12px 3px",
-                  }}
+              {notifications.length > 0 && unreadCount > 0 && (
+                <button
+                  type="button"
+                  className="topbar-mark-read"
+                  onClick={markAllAsRead}
                 >
-                  You're all caught up! No pending project reviews.
-                </p>
+                  <CheckCheck size={15} />
+                  Mark all as read
+                </button>
               )}
+
+              <div className="topbar-notification-list">
+                {notifications.length > 0 ? (
+                  notifications.map((notification) => {
+                    const NotificationIcon = getNotificationIcon(
+                      notification.type
+                    );
+
+                    const isRead = readIds.includes(notification.id);
+
+                    return (
+                      <div
+                        key={notification.id}
+                        className={`topbar-notification-item ${
+                          isRead ? "read" : "unread"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          className="topbar-notification-main"
+                          onClick={() =>
+                            openNotification(notification)
+                          }
+                        >
+                          <span className="topbar-notification-icon">
+                            <NotificationIcon size={18} />
+                          </span>
+
+                          <span className="topbar-notification-content">
+                            <strong>{notification.title}</strong>
+                            <small>{notification.message}</small>
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="topbar-toggle-read"
+                          onClick={() =>
+                            toggleNotificationRead(notification.id)
+                          }
+                        >
+                          {isRead ? "Mark as unread" : "Mark as read"}
+                        </button>
+
+                        {!isRead && (
+                          <span className="topbar-unread-indicator"></span>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="topbar-no-notifications">
+                    <span>
+                      <CheckCircle2 size={25} />
+                    </span>
+                    <strong>You're all caught up!</strong>
+                    <p>No new notifications at the moment.</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
 
-        {/* Admin Profile */}
+        {/* ADMIN PROFILE */}
         <div style={{ position: "relative" }}>
           <button
             type="button"
@@ -446,79 +731,22 @@ export default function Topbar() {
           </button>
 
           {showProfile && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 12px)",
-                right: 0,
-                width: "220px",
-                background: "#ffffff",
-                border: "1px solid #e7e7e2",
-                borderRadius: "12px",
-                boxShadow: "0 12px 35px rgba(0,0,0,0.12)",
-                zIndex: 1000,
-                padding: "12px",
-              }}
-            >
-              <div
-                style={{
-                  padding: "8px 9px 13px",
-                  borderBottom: "1px solid #eeeeea",
-                  marginBottom: "7px",
-                }}
-              >
-                <strong
-                  style={{
-                    display: "block",
-                    fontSize: "13px",
-                    color: "#30352e",
-                  }}
-                >
-                  Studio Admin
-                </strong>
-
-                <span
-                  style={{
-                    fontSize: "11px",
-                    color: "#85877f",
-                  }}
-                >
-                  Administrator
-                </span>
+            <div className="topbar-profile-menu">
+              <div className="topbar-profile-menu-heading">
+                <strong>Studio Admin</strong>
+                <span>Administrator</span>
               </div>
 
               <button
                 type="button"
                 onClick={goToDashboard}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  width: "100%",
-                  padding: "11px 9px",
-                  border: "none",
-                  borderRadius: "8px",
-                  background: "transparent",
-                  cursor: "pointer",
-                  textAlign: "left",
-                  fontSize: "13px",
-                  color: "#30352e",
-                }}
+                className="topbar-profile-menu-link"
               >
                 <LayoutDashboard size={17} />
                 Go to Dashboard
               </button>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  padding: "11px 9px",
-                  fontSize: "12px",
-                  color: "#85877f",
-                }}
-              >
+              <div className="topbar-profile-account">
                 <User size={17} />
                 Admin account
               </div>

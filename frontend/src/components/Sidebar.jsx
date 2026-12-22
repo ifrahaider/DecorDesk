@@ -16,7 +16,6 @@ import {
   Settings,
   HelpCircle,
   LogOut,
-  ChevronLeft,
   Sparkles,
 } from "lucide-react";
 
@@ -31,8 +30,16 @@ const mainMenu = [
 ];
 
 const businessMenu = [
-  { name: "Budget & Expenses", href: "/budget", icon: Wallet },
-  { name: "Reports & Analytics", href: "/reports", icon: ChartNoAxesCombined },
+  {
+    name: "Budget & Expenses",
+    href: "/budget",
+    icon: Wallet,
+  },
+  {
+    name: "Reports & Analytics",
+    href: "/reports",
+    icon: ChartNoAxesCombined,
+  },
 ];
 
 export default function Sidebar() {
@@ -41,10 +48,12 @@ export default function Sidebar() {
   const renderMenu = (items) =>
     items.map((item) => {
       const Icon = item.icon;
+
       const active =
         item.href === "/"
           ? pathname === "/"
-          : pathname === item.href || pathname.startsWith(item.href + "/");
+          : pathname === item.href ||
+            pathname.startsWith(item.href + "/");
 
       return (
         <Link
@@ -60,38 +69,52 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
+
+      {/* BRAND */}
       <Link
         href="/"
         className="sidebar-brand"
         aria-label="DecorDesk Dashboard"
-        style={{ textDecoration: "none", color: "inherit", cursor: "pointer" }}
+        style={{
+          textDecoration: "none",
+          color: "inherit",
+          cursor: "pointer",
+        }}
       >
         <div className="brand-icon">
           <Sparkles size={22} />
         </div>
+
         <div>
           <h2>DecorDesk</h2>
           <span>DESIGN MANAGEMENT</span>
         </div>
       </Link>
 
+      {/* ADMIN WORKSPACE */}
       <div className="workspace-card">
         <div className="workspace-avatar">D</div>
+
         <div className="workspace-info">
           <strong>Design Studio</strong>
-          <span>Workspace</span>
+          <span>Admin Workspace</span>
         </div>
-        <ChevronLeft size={17} className="workspace-arrow" />
       </div>
 
+      {/* NAVIGATION */}
       <nav className="sidebar-navigation">
         <span className="nav-label">WORKSPACE</span>
+
         {renderMenu(mainMenu)}
 
-        <span className="nav-label business-label">BUSINESS</span>
+        <span className="nav-label business-label">
+          BUSINESS
+        </span>
+
         {renderMenu(businessMenu)}
       </nav>
 
+      {/* FOOTER */}
       <div className="sidebar-footer">
         <Link href="/settings" className="sidebar-link">
           <Settings size={19} />
@@ -105,10 +128,12 @@ export default function Sidebar() {
 
         <div className="sidebar-user">
           <div className="user-avatar">A</div>
+
           <div className="user-details">
             <strong>Studio Admin</strong>
             <span>Administrator</span>
           </div>
+
           <LogOut size={17} />
         </div>
       </div>

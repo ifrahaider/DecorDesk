@@ -34,7 +34,15 @@ const approvalSchema = new mongoose.Schema(
       default: "Pending",
     },
 
+    // Feedback submitted by the client
     feedback: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    // Response submitted by the admin
+    adminResponse: {
       type: String,
       trim: true,
       default: "",
