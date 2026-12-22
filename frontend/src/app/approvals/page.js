@@ -170,13 +170,12 @@ export default function Approvals() {
     setForm(initialForm);
   };
 
-  // OPEN VIEW DETAILS
+  // VIEW APPROVAL DETAILS
   const openViewModal = (approval) => {
     setSelectedApproval(approval);
     setIsViewOpen(true);
   };
 
-  // CLOSE VIEW DETAILS
   const closeViewModal = () => {
     setSelectedApproval(null);
     setIsViewOpen(false);
@@ -214,6 +213,14 @@ export default function Approvals() {
       String(concept.projectId) === form.projectId
   );
 
+  // CHECK WHETHER A CONCEPT ALREADY HAS AN APPROVAL REQUEST
+  const isConceptAlreadyRequested = (conceptId) => {
+    return approvals.some(
+      (approval) =>
+        String(approval.conceptId) === String(conceptId)
+    );
+  };
+
   // CREATE APPROVAL REQUEST
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -236,6 +243,13 @@ export default function Approvals() {
         throw new Error("Please select a design concept.");
       }
 
+      // PREVENT DUPLICATE REQUESTS
+      if (isConceptAlreadyRequested(form.conceptId)) {
+        throw new Error(
+          "This design concept has already been submitted for approval. Please select another concept."
+        );
+      }
+
       const response = await fetch(APPROVALS_API, {
         method: "POST",
         headers: {
@@ -252,7 +266,9 @@ export default function Approvals() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to create approval request.");
+        throw new Error(
+          data.message || "Failed to create approval request."
+        );
       }
 
       closeModal();
@@ -267,7 +283,7 @@ export default function Approvals() {
   // DELETE APPROVAL
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this approval request?"
+      "Are you sure you want to delete this approval request? The design concept will become available for approval again."
     );
 
     if (!confirmed) return;
@@ -282,7 +298,9 @@ export default function Approvals() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to delete approval.");
+        throw new Error(
+          data.message || "Failed to delete approval."
+        );
       }
 
       await fetchData();
@@ -508,7 +526,7 @@ export default function Approvals() {
               <div>
                 <h2>New Approval Request</h2>
                 <p>
-                  Select a project and design concept to send to the client.
+                  Select a project and an available design concept.
                 </p>
               </div>
 
@@ -525,6 +543,7 @@ export default function Approvals() {
 
               <div className="project-form-grid">
 
+                {/* PROJECT */}
                 <div className="project-form-group">
                   <label>Project</label>
 
@@ -538,13 +557,17 @@ export default function Approvals() {
                     <option value="">Select Project</option>
 
                     {projects.map((project) => (
-                      <option key={getId(project)} value={getId(project)}>
+                      <option
+                        key={getId(project)}
+                        value={getId(project)}
+                      >
                         {project.name}
                       </option>
                     ))}
                   </select>
                 </div>
 
+                {/* DESIGN CONCEPT */}
                 <div className="project-form-group">
                   <label>Design Concept</label>
 
@@ -558,20 +581,37 @@ export default function Approvals() {
                   >
                     <option value="">Select Design Concept</option>
 
-                    {projectConcepts.map((concept) => (
-                      <option key={getId(concept)} value={getId(concept)}>
-                        {concept.title}
-                      </option>
-                    ))}
+                    {projectConcepts.map((concept) => {
+                      const alreadyRequested =
+                        isConceptAlreadyRequested(getId(concept));
+
+                      return (
+                        <option
+                          key={getId(concept)}
+                          value={getId(concept)}
+                          disabled={alreadyRequested}
+                          className={
+                            alreadyRequested
+                              ? "concept-unavailable"
+                              : ""
+                          }
+                        >
+                          {concept.title}
+                        </option>
+                      );
+                    })}
                   </select>
 
+                  {/* NO CONCEPTS */}
                   {form.projectId && projectConcepts.length === 0 && (
                     <p className="approval-client-match">
                       No design concepts are available for this project.
+                      Add a concept in Design Studio first.
                     </p>
                   )}
                 </div>
 
+                {/* AUTOMATIC CLIENT */}
                 <div className="project-form-group">
                   <label>Client (Automatically Filled)</label>
 
@@ -611,7 +651,8 @@ export default function Approvals() {
                     isSaving ||
                     !selectedProject ||
                     !selectedClient ||
-                    !form.conceptId
+                    !form.conceptId ||
+                    isConceptAlreadyRequested(form.conceptId)
                   }
                 >
                   {isSaving ? "Sending..." : "Create Request"}
@@ -625,7 +666,7 @@ export default function Approvals() {
         </div>
       )}
 
-      {/* VIEW APPROVAL DETAILS MODAL */}
+      {/* VIEW APPROVAL DETAILS */}
       {isViewOpen && selectedApproval && (
         <div className="project-modal-overlay">
 

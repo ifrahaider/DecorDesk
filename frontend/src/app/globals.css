@@ -2314,7 +2314,6 @@ input {
   }
 }
 
-
 .approval-client-email {
   font-size: 12px;
   color: #858b82;
@@ -2395,7 +2394,6 @@ input {
     grid-template-columns: 1fr;
   }
 }
-
 
 /* =========================================
    APPROVALS PAGE
@@ -2588,5 +2586,94 @@ input {
 
   .approvals-page .projects-table-section {
     padding: 18px;
+  }
+}
+
+
+/* DUPLICATE APPROVAL MESSAGE */
+
+.approval-duplicate-message {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff7e8;
+  border: 1px solid #f0dfbd;
+  color: #98702c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* ALREADY REQUESTED CONCEPT */
+
+.approvals-page .project-form-group select option:disabled {
+  color: #999;
+  background: #f3f3ef;
+}
+
+
+/* FADED DISABLED DESIGN CONCEPTS */
+
+.approvals-page .project-form-group select option:disabled {
+  color: #b8bdb6;
+  background-color: #f3f4f1;
+}
+
+
+/* =========================================
+   BUDGET PAGE - MATCH MATERIALS DIMENSIONS
+========================================= */
+
+.budget-page .project-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.budget-page .project-stat-card {
+  min-height: 155px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+}
+
+.budget-page .projects-table-section {
+  width: 100%;
+  padding: 25px;
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+
+.budget-page .projects-table {
+  width: 100%;
+  min-width: 850px;
+}
+
+.budget-page .projects-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* Budget modal sizing */
+.budget-page .project-modal {
+  max-width: 480px;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .budget-page .project-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .budget-page .project-stat-card {
+    min-height: 140px;
+    padding: 15px;
+  }
+
+  .budget-page .projects-table-section {
+    padding: 16px;
   }
 }

@@ -11,6 +11,7 @@ const materialRoutes = require("./routes/materialRoutes");
 const designConceptRoutes = require("./routes/designConceptRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const approvalRoutes = require("./routes/approvalRoutes");
+const expenseRoutes = require("./routes/expenseRoutes");
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use("/api/materials", materialRoutes);
 app.use("/api/design-concepts", designConceptRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/approvals", approvalRoutes);
+app.use("/api/expenses", expenseRoutes);
 
 // Start server
 const PORT = process.env.PORT || 5000;
