@@ -2313,3 +2313,280 @@ input {
     padding: 16px;
   }
 }
+
+
+.approval-client-email {
+  font-size: 12px;
+  color: #858b82;
+  margin-top: 4px;
+}
+
+.approval-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 170px;
+  color: #777f75;
+  font-size: 13px;
+}
+
+.approval-feedback span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-error {
+  margin-top: 15px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #fff0ed;
+  color: #b42318;
+}
+
+/* Approval details modal field layout */
+.project-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+}
+
+.project-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.project-form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #30352e;
+}
+
+.project-form-group input,
+.project-form-group select,
+.project-form-group textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #deded5;
+  border-radius: 8px;
+  background: #fff;
+  color: #30352e;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.project-form-group textarea {
+  resize: vertical;
+}
+
+.project-form-group input:read-only,
+.project-form-group textarea:read-only {
+  background: #f7f7f3;
+}
+
+@media (max-width: 650px) {
+  .project-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================
+   APPROVALS PAGE
+========================================= */
+
+.approvals-page .projects-table-wrapper {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.approvals-page .projects-table {
+  width: 100%;
+  table-layout: fixed;
+  white-space: normal;
+}
+
+.approvals-page .projects-table th,
+.approvals-page .projects-table td {
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.approvals-page .projects-table th:nth-child(1) {
+  width: 17%;
+}
+
+.approvals-page .projects-table th:nth-child(2) {
+  width: 13%;
+}
+
+.approvals-page .projects-table th:nth-child(3) {
+  width: 15%;
+}
+
+.approvals-page .projects-table th:nth-child(4) {
+  width: 11%;
+}
+
+.approvals-page .projects-table th:nth-child(5) {
+  width: 13%;
+}
+
+.approvals-page .projects-table th:nth-child(6) {
+  width: 20%;
+}
+
+.approvals-page .projects-table th:nth-child(7) {
+  width: 11%;
+}
+
+.approvals-page .project-name-cell {
+  gap: 8px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.approvals-page .project-name-cell strong {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.approvals-page .approval-client-email {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.approvals-page .approval-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  max-width: 100%;
+  color: #777f75;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.approvals-page .approval-feedback svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.approvals-page .approval-feedback span {
+  display: block;
+  min-width: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: unset;
+}
+
+.approvals-page .project-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.approvals-page .project-actions button {
+  flex-shrink: 0;
+}
+
+/* CLIENT MATCH MESSAGE */
+
+.approval-client-match {
+  margin-top: 5px;
+  color: #858b82;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* VIEW APPROVAL DETAILS */
+
+.approval-view-modal {
+  max-width: 620px;
+}
+
+.approval-details-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin-top: 22px;
+}
+
+.approval-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 13px 15px;
+  background: #f8f8f4;
+  border: 1px solid #eeeee8;
+  border-radius: 9px;
+}
+
+.approval-detail-item > span:first-child {
+  color: #858b82;
+  font-size: 12px;
+}
+
+.approval-detail-item strong {
+  color: #30352e;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.approval-detail-feedback {
+  grid-column: 1 / -1;
+  padding: 16px;
+  background: #f8f8f4;
+  border: 1px solid #eeeee8;
+  border-radius: 9px;
+}
+
+.approval-detail-feedback > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #30352e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.approval-detail-feedback p {
+  margin-top: 12px;
+  color: #777f75;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1100px) {
+  .approvals-page .projects-table-wrapper {
+    overflow-x: auto;
+  }
+
+  .approvals-page .projects-table {
+    min-width: 850px;
+  }
+}
+
+@media (max-width: 650px) {
+  .approval-details-content {
+    grid-template-columns: 1fr;
+  }
+
+  .approval-detail-feedback {
+    grid-column: auto;
+  }
+
+  .approvals-page .projects-table-section {
+    padding: 18px;
+  }
+}

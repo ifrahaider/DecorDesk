@@ -60,7 +60,12 @@ export default function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-brand">
+      <Link
+        href="/"
+        className="sidebar-brand"
+        aria-label="DecorDesk Dashboard"
+        style={{ textDecoration: "none", color: "inherit", cursor: "pointer" }}
+      >
         <div className="brand-icon">
           <Sparkles size={22} />
         </div>
@@ -68,7 +73,7 @@ export default function Sidebar() {
           <h2>DecorDesk</h2>
           <span>DESIGN MANAGEMENT</span>
         </div>
-      </div>
+      </Link>
 
       <div className="workspace-card">
         <div className="workspace-avatar">D</div>
