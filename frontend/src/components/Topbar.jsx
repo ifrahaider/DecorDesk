@@ -19,6 +19,7 @@ import {
   AlertCircle,
   CheckCircle2,
   BellRing,
+  LogOut,
 } from "lucide-react";
 
 const PROJECTS_API = "http://localhost:5000/api/projects";
@@ -128,7 +129,30 @@ export default function Topbar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
 
+  const [admin, setAdmin] = useState({
+    name: "Studio Admin",
+    email: "",
+  });
+
   const currentPage = pageNames[pathname] || "DecorDesk";
+
+  // LOAD ADMIN PROFILE
+  useEffect(() => {
+    try {
+      const savedAdmin = JSON.parse(
+        localStorage.getItem("decordesk-admin") || "null"
+      );
+
+      if (savedAdmin) {
+        setAdmin({
+          name: savedAdmin.name || "Studio Admin",
+          email: savedAdmin.email || "",
+        });
+      }
+    } catch (error) {
+      console.error("Admin profile loading error:", error);
+    }
+  }, []);
 
   // LOAD SAVED NOTIFICATION STATUS
   useEffect(() => {
@@ -485,6 +509,16 @@ export default function Topbar() {
     setShowProfile(false);
   }
 
+  // ADMIN LOGOUT
+  function handleLogout() {
+    localStorage.removeItem("decordesk-token");
+    localStorage.removeItem("decordesk-admin");
+
+    setShowProfile(false);
+    router.replace("/login");
+    router.refresh();
+  }
+
   function getNotificationIcon(type) {
     if (type === "approval") return ClipboardCheck;
     if (type === "task") return Clock;
@@ -720,10 +754,12 @@ export default function Topbar() {
               color: "inherit",
             }}
           >
-            <div className="topbar-avatar">A</div>
+            <div className="topbar-avatar">
+              {(admin.name || "A").charAt(0).toUpperCase()}
+            </div>
 
             <div className="topbar-user-info">
-              <strong>Studio Admin</strong>
+              <strong>{admin.name}</strong>
               <span>Administrator</span>
             </div>
 
@@ -733,8 +769,8 @@ export default function Topbar() {
           {showProfile && (
             <div className="topbar-profile-menu">
               <div className="topbar-profile-menu-heading">
-                <strong>Studio Admin</strong>
-                <span>Administrator</span>
+                <strong>{admin.name}</strong>
+                <span>{admin.email || "Administrator"}</span>
               </div>
 
               <button
@@ -750,6 +786,16 @@ export default function Topbar() {
                 <User size={17} />
                 Admin account
               </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="topbar-profile-menu-link"
+                style={{ color: "#b42318" }}
+              >
+                <LogOut size={17} />
+                Logout
+              </button>
             </div>
           )}
         </div>

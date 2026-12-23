@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   FolderKanban,
@@ -44,6 +44,15 @@ const businessMenu = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    localStorage.removeItem("decordesk-token");
+    localStorage.removeItem("decordesk-admin");
+
+    router.replace("/login");
+    router.refresh();
+  };
 
   const renderMenu = (items) =>
     items.map((item) => {
@@ -134,7 +143,25 @@ export default function Sidebar() {
             <span>Administrator</span>
           </div>
 
-          <LogOut size={17} />
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Logout"
+            aria-label="Logout"
+            style={{
+              background: "transparent",
+              border: "none",
+              color: "inherit",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "8px",
+              borderRadius: "8px",
+            }}
+          >
+            <LogOut size={17} />
+          </button>
         </div>
       </div>
     </aside>

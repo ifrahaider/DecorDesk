@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const express = require("express");
 const cors = require("cors");
@@ -12,6 +13,7 @@ const designConceptRoutes = require("./routes/designConceptRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const approvalRoutes = require("./routes/approvalRoutes");
 const expenseRoutes = require("./routes/expenseRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
 
@@ -25,6 +27,7 @@ app.get("/", (req, res) => {
 });
 
 // API routes
+app.use("/api/auth", authRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/materials", materialRoutes);
@@ -38,8 +41,12 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
+
   console.log("DATABASE NAME:", mongoose.connection.name);
-console.log("DATABASE COLLECTIONS:", await mongoose.connection.db.listCollections().toArray());
+  console.log(
+    "DATABASE COLLECTIONS:",
+    await mongoose.connection.db.listCollections().toArray()
+  );
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

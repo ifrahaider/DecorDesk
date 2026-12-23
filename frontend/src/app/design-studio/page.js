@@ -17,6 +17,8 @@ import {
   Save,
   ImagePlus,
   Upload,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 const PROJECTS_API = "http://localhost:5000/api/projects";
@@ -149,6 +151,32 @@ export default function DesignStudio() {
           String(selectedProject.id)
       )
     : [];
+
+  // Concepts for image preview (same project only)
+  const previewConcepts = previewConcept
+    ? concepts.filter(
+        (concept) =>
+          String(concept.projectId) ===
+            String(previewConcept.projectId) &&
+          Boolean(concept.image)
+      )
+    : [];
+
+  const previewIndex = previewConcepts.findIndex(
+    (concept) =>
+      String(concept.id) === String(previewConcept?.id)
+  );
+
+  // Navigate between concepts
+  function navigatePreview(direction) {
+    if (previewConcepts.length <= 1 || previewIndex < 0) return;
+
+    const nextIndex =
+      (previewIndex + direction + previewConcepts.length) %
+      previewConcepts.length;
+
+    setPreviewConcept(previewConcepts[nextIndex]);
+  }
 
   // Reset form
   function resetConceptForm() {
@@ -944,11 +972,90 @@ export default function DesignStudio() {
             </button>
 
             {/* Left Side: Image */}
-            <div className="concept-preview-image">
+            <div
+              className="concept-preview-image"
+              style={{ position: "relative" }}
+            >
               <img
                 src={previewConcept.image}
                 alt={previewConcept.title}
               />
+
+              {/* Previous Arrow */}
+              {previewConcepts.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => navigatePreview(-1)}
+                  aria-label="Previous concept"
+                  style={{
+                    position: "absolute",
+                    left: "15px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    width: "42px",
+                    height: "42px",
+                    borderRadius: "50%",
+                    border: "none",
+                    background: "#D9C6A5",
+                    color: "#263B32",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    boxShadow: "0 2px 10px rgba(0,0,0,0.2)",
+                  }}
+                >
+                  <ChevronLeft size={25} />
+                </button>
+              )}
+
+              {/* Next Arrow */}
+              {previewConcepts.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => navigatePreview(1)}
+                  aria-label="Next concept"
+                  style={{
+                    position: "absolute",
+                    right: "15px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    width: "42px",
+                    height: "42px",
+                    borderRadius: "50%",
+                    border: "none",
+                    background: "#D9C6A5",
+                    color: "#263B32",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    boxShadow: "0 2px 10px rgba(0,0,0,0.2)",
+                  }}
+                >
+                  <ChevronRight size={25} />
+                </button>
+              )}
+
+              {/* Concept Counter */}
+              {previewConcepts.length > 1 && (
+                <span
+                  style={{
+                    position: "absolute",
+                    bottom: "15px",
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    background: "#263B32",
+                    color: "#F7F5EF",
+                    padding: "6px 13px",
+                    borderRadius: "20px",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                  }}
+                >
+                  {previewIndex + 1} / {previewConcepts.length}
+                </span>
+              )}
             </div>
 
             {/* Right Side: Details */}
